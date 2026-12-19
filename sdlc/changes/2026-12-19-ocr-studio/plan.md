@@ -33,6 +33,7 @@ All new (greenfield). Grouped by component from ARCHITECTURE.md.
 - `app/core/evaluate.py` — new — metrics, latency P95, throughput, cost, deltas, gates, worst samples, report.md + chart.png (FR-30..36).
 - `app/core/jobs.py` — new — job manager singleton: training FIFO single slot, subprocess spawn in new process group under `caffeinate -i`, stdout reader, event log with `seq` + Condition, pause/cancel flags, startup recovery (ADR-0002, ADR-0003).
 - `app/core/autolabel.py` — new — estimate, double-pass labelling with bounded pool, confidence flags, resumable, teacher accuracy (FR-51..58).
+  Estimate and job take an optional body `{scope: unlabeled|all, limit}`: `unlabeled` (default when rows still need labels) labels rows without any label; `all` (default otherwise, e.g. CORD) also runs Claude on human-labelled rows for teacher accuracy, writing only `claude_fields_json`. `est_minutes` uses the new `autolabel.est_seconds_per_call` config key. The runner is registered in the app lifespan before startup recovery.
 - `app/core/trainer.py` — new — `Trainer` protocol, `MLXTrainer` (mlx-vlm LoRA wrapper with assistant-only loss mask), `MockTrainer`, `get_trainer(backend, mock)` (ADR-0004).
 - `app/train_worker.py` — new — `python -m app.train_worker --run-dir … [--mock]`; JSON-lines events; best adapter by val loss; error classification (FR-42..45).
 - `app/cli.py` — new — `eval` and `smoke` commands (FR-38).

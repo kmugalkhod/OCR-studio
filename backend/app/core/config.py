@@ -90,6 +90,7 @@ class AutolabelConfig(BaseModel):
     max_retries: int = 3
     backoff_base_s: float = 1.0
     schema_suggest_samples: int = 5
+    est_seconds_per_call: float = 6.0
 
 
 class GatesConfig(BaseModel):

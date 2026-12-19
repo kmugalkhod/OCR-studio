@@ -123,6 +123,7 @@ autolabel:
   max_retries: 3
   backoff_base_s: 1.0
   schema_suggest_samples: 5
+  est_seconds_per_call: 6.0  # used only for the estimate's minutes
 
 eval:
   max_models: 3
