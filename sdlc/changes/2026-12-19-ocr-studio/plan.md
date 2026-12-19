@@ -61,7 +61,7 @@ Manifests: `backend/requirements*.txt`, `frontend/package.json`. Installed only 
   `recharts@^2.12`, `react-dropzone@^14`, `lucide-react`, `sonner@^1` (toasts), `@uiw/react-codemirror@^4` +
   `@codemirror/lang-json@^6` (JSON editor), `class-variance-authority`, `clsx`, `tailwind-merge`, `@radix-ui/react-*`
   (shadcn primitives used), `tailwindcss-animate`.
-- devDeps: `vite@^5`, `@vitejs/plugin-react@^4`, `typescript@~5.5`, `tailwindcss@^3.4`, `postcss`, `autoprefixer`,
+- devDeps: `vite@^5`, `@vitejs/plugin-react@^4`, `typescript@~5.6` (5.6 lets `tsc -b` build the Vite template's non-composite project references), `tailwindcss@^3.4`, `postcss`, `autoprefixer`,
   `eslint@^9`, `typescript-eslint@^8`, `eslint-plugin-react-hooks@^5`, `eslint-plugin-react-refresh`,
   `openapi-typescript@^7`, `@playwright/test@^1.47`, `@types/react`, `@types/react-dom`, `@types/node`.
 
