@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import platform
 from pathlib import Path
 
 import pytest
@@ -19,7 +20,12 @@ def test_real_path_without_mlx_fails_with_classified_json(tmp_path: Path) -> Non
     last = events[-1]
     assert proc.returncode != 0
     assert last["type"] == "status" and last["status"] == "failed"
-    assert last["error_kind"] == "not_apple_silicon" and "mlx-vlm" in last["hint"]
+    # Lead decision (T-21): on Apple Silicon a missing mlx is an install problem, elsewhere a hardware one.
+    on_apple_silicon = platform.system() == "Darwin" and platform.machine() == "arm64"
+    expected = "mlx_missing" if on_apple_silicon else "not_apple_silicon"
+    assert last["error_kind"] == expected and "mlx-vlm" in last["hint"]
+    if on_apple_silicon:
+        assert "pip install -r backend/requirements-mlx.txt" in last["hint"]
     assert "Traceback" not in out
 
 
