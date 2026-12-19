@@ -13,17 +13,25 @@ from __future__ import annotations
 
 import json
 import logging
+import os
+import platform
 import re
+import shutil
+import signal
+import subprocess
+import sys
 import threading
 import time
 import uuid
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from app.core import registry
-from app.core.config import Settings, get_settings
+from app.core.config import Settings, get_settings, mock_mode
 
 log = logging.getLogger(__name__)
 
@@ -31,6 +39,8 @@ TERMINAL_STATUSES = frozenset({"done", "failed", "cancelled"})
 KEPT_EVENT_TYPES = frozenset({"metric", "status"})
 JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 RESUMABLE_KINDS = frozenset({"autolabel"})
+TRAIN_KIND = "train"
+BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 Runner = Callable[["JobContext"], None]
 StatusHook = Callable[["Job", str], None]
@@ -107,6 +117,7 @@ class Job:
     log: EventLog
     progress: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
+    final: dict[str, Any] = field(default_factory=dict)  # extra fields for the terminal status event
     pause_event: threading.Event = field(default_factory=threading.Event)
     cancel_event: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
@@ -181,6 +192,11 @@ class JobManager:
         self._runners: dict[str, Runner] = {}
         self._hooks: dict[str, StatusHook] = {}
         self._lock = threading.RLock()
+        self._train_queue: deque[Job] = deque()
+        self._active_train: Job | None = None
+        self._processes: dict[str, subprocess.Popen[str]] = {}
+        self._shutting_down = False
+        self.register_runner(TRAIN_KIND, self._train_body, on_status=self._mirror_run)
 
     # ---- registration ----
 
@@ -212,7 +228,8 @@ class JobManager:
                 hook(job, status)
             except Exception:  # a broken mirror must not break the job manager
                 log.exception("Status hook failed for job %s", job.id)
-        job.log.append("status", status=status, **({"error": job.error} if job.error else {}), **data)
+        extra = {**job.final, **data} if status in TERMINAL_STATUSES else data
+        job.log.append("status", status=status, **({"error": job.error} if job.error else {}), **extra)
 
     # ---- lifecycle ----
 
@@ -221,6 +238,11 @@ class JobManager:
         runner = fn or self._runners.get(kind)
         if runner is None:
             raise ValueError(f"No runner registered for job kind {kind!r}")
+        job = self._new_job(kind, ref_id)
+        self._launch(job, runner)
+        return job
+
+    def _new_job(self, kind: str, ref_id: str | None) -> Job:
         job = Job(
             id=uuid.uuid4().hex[:12],
             kind=kind,
@@ -232,7 +254,6 @@ class JobManager:
         with self._lock:
             self._jobs[job.id] = job
         self._set_status(job, "queued")
-        self._launch(job, runner)
         return job
 
     def _launch(self, job: Job, runner: Runner) -> None:
@@ -257,6 +278,11 @@ class JobManager:
             else:
                 self._set_status(job, "done")
         finally:
+            if job.kind == TRAIN_KIND:
+                with self._lock:
+                    if self._active_train is job:
+                        self._active_train = None
+                self._pump_training()
             registry.close_thread_connections()
 
     def get(self, job_id: str) -> Job:
@@ -318,10 +344,14 @@ class JobManager:
             if job.terminal:
                 raise JobStateError(f"Cannot cancel a job that is {job.status}")
             job.cancel_event.set()
+            if job in self._train_queue:
+                self._train_queue.remove(job)
             if job.status == "paused" or job.thread is None or not job.thread.is_alive():
                 self._set_status(job, "cancelled")
             else:
                 job.log.append("log", message="Cancel requested")
+                if job.kind == TRAIN_KIND:
+                    self._kill_worker(job)
         return job
 
     def wait(self, job_id: str, timeout: float = 10.0) -> Job:
@@ -340,8 +370,17 @@ class JobManager:
         """
         conn = self._conn()
         counts = {"paused": 0, "failed": 0}
-        for row in conn.execute("SELECT * FROM jobs WHERE status IN ('running', 'queued')").fetchall():
+        requeued: list[Job] = []
+        rows = conn.execute(
+            "SELECT * FROM jobs WHERE status IN ('running', 'queued') ORDER BY created_at, rowid"
+        ).fetchall()
+        for row in rows:
             job = self._from_row(row)
+            if job.kind == TRAIN_KIND and job.status == "queued":
+                requeued.append(job)
+                with self._lock:
+                    self._jobs[job.id] = job
+                continue
             if job.kind in RESUMABLE_KINDS:
                 job.status = "paused"
                 counts["paused"] += 1
@@ -360,17 +399,205 @@ class JobManager:
             " WHERE status = 'running'",
             (_now(),),
         ).rowcount
+        with self._lock:
+            self._train_queue.extend(requeued)
+        counts["requeued"] = len(requeued)
+        self._pump_training()
         return counts
 
     def shutdown(self, timeout: float = 5.0) -> None:
-        """Ask every live job to stop and wait briefly for its thread."""
+        """Ask every live job to stop and wait briefly; kill training workers (queued runs stay queued)."""
         with self._lock:
+            self._shutting_down = True
+            self._train_queue.clear()
             live = [j for j in self._jobs.values() if j.thread is not None and j.thread.is_alive()]
+        for job in live:
+            if job.kind == TRAIN_KIND:
+                self._kill_worker(job, grace=min(timeout, self.settings.training.cancel_grace_s))
         for job in live:
             # Resumable kinds pause, so they continue after a restart; the rest are cancelled.
             (job.pause_event if job.kind in RESUMABLE_KINDS else job.cancel_event).set()
         for job in live:
             job.thread.join(timeout)
+
+    # ---- training queue (FIFO, one worker at a time; ADR-0002, FR-41, FR-42) ----
+
+    def submit_training(self, run_id: str) -> Job:
+        """Queue a training run. It starts when the single training slot is free."""
+        job = self._new_job(TRAIN_KIND, run_id)
+        with self._lock:
+            self._train_queue.append(job)
+        self._pump_training()
+        return job
+
+    def queue_position(self, job: Job) -> int | None:
+        """1-based position of a queued training job, or None when it is not waiting."""
+        with self._lock:
+            return next((i + 1 for i, j in enumerate(self._train_queue) if j is job), None)
+
+    def _pump_training(self) -> None:
+        with self._lock:
+            if self._shutting_down:
+                return
+            active = self._active_train
+            if active is not None and not active.terminal:
+                return
+            self._active_train = None
+            while self._train_queue:
+                job = self._train_queue.popleft()
+                if job.terminal or job.cancel_event.is_set():
+                    continue
+                self._active_train = job
+                self._launch(job, self._train_body)
+                return
+
+    def worker_command(self, run_dir: Path, mock: bool) -> list[str]:
+        """Fixed argv for the worker (never a shell string), under `caffeinate -i` on macOS."""
+        cmd = [sys.executable, "-m", "app.train_worker", "--run-dir", str(run_dir)]
+        if mock:
+            cmd.append("--mock")
+        if platform.system() == "Darwin" and shutil.which("caffeinate"):
+            cmd = ["caffeinate", "-i", *cmd]
+        return cmd
+
+    def _local_block_reason(self) -> str | None:
+        """ADR-0008: below the configured memory threshold, local inference pauses during training."""
+        from app.core.hardware import get_hardware  # noqa: PLC0415
+
+        threshold = self.settings.inference.local_during_training_min_gb
+        if get_hardware().memory_gb >= threshold:
+            return None
+        return (
+            f"Training in progress: local models are paused to free memory (needs {threshold:g} GB or more)."
+        )
+
+    def _train_body(self, ctx: JobContext) -> None:
+        from app.core import infer  # noqa: PLC0415
+        from app.core.training_data import prepare_run_dir  # noqa: PLC0415
+
+        job = ctx.job
+        run_id = str(job.ref_id)
+        run_dir = Path(self.settings.paths.runs) / run_id
+        run_dir.mkdir(parents=True, exist_ok=True)
+        config = prepare_run_dir(self.settings, run_id, run_dir)
+        ctx.log(f"Prepared {config['rows']['train']} train and {config['rows']['val']} val examples")
+        block = self._local_block_reason()
+        if block:
+            infer.set_local_block(block)
+        final: dict[str, Any] | None = None
+        try:
+            env = {
+                **os.environ,
+                "PYTHONPATH": str(BACKEND_DIR),
+                "PYTHONUNBUFFERED": "1",
+                "OCR_STUDIO_CONFIG": str(self.settings.config_path),
+            }
+            proc = subprocess.Popen(
+                self.worker_command(run_dir, mock_mode()),
+                cwd=BACKEND_DIR,
+                env=env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                start_new_session=True,  # own process group, so cancel can kill caffeinate and the worker
+            )
+            with self._lock:
+                self._processes[job.id] = proc
+                if job.cancel_event.is_set() or self._shutting_down:
+                    self._kill_worker(job)
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                final = self._relay(ctx, line) or final
+            proc.wait()
+        finally:
+            with self._lock:
+                self._processes.pop(job.id, None)
+            if block:
+                infer.set_local_block(None)
+        if self._shutting_down and not (final and final.get("status") == "done"):
+            raise RuntimeError("Server shut down during training")
+        if job.cancel_event.is_set() or (final and final.get("status") == "cancelled"):
+            job.cancel_event.set()
+            return
+        if not final or final.get("status") != "done":
+            failure = final or {"error": f"Worker exited with code {proc.returncode}", "error_kind": "error"}
+            job.final = {k: failure[k] for k in ("error_kind", "hint") if failure.get(k)}
+            raise RuntimeError(failure.get("error") or "Training failed")
+        job.final = {k: final[k] for k in ("best_val_loss", "best_step") if k in final}
+
+    def _relay(self, ctx: JobContext, line: str) -> dict[str, Any] | None:
+        """Re-broadcast one worker stdout line; returns a terminal status event."""
+        text = line.rstrip("\n")
+        if not text.strip():
+            return None
+        try:
+            event = json.loads(text)
+        except json.JSONDecodeError:
+            event = None
+        if not isinstance(event, dict) or "type" not in event:
+            ctx.log(text)
+            return None
+        kind = event.pop("type")
+        if kind == "status":
+            if event.get("status") in TERMINAL_STATUSES:
+                if event.get("status") == "failed":
+                    ctx.log(
+                        f"{event.get('error_kind', 'error')}: {event.get('error')}. "
+                        f"{event.get('hint', '')}".strip()
+                    )
+                return {"type": "status", **event}
+            return None
+        if kind == "metric":
+            ctx.metric(**event)
+        elif kind == "progress":
+            ctx.progress(**event)
+        elif kind == "log":
+            ctx.log(str(event.pop("message", "")), **event)
+        else:
+            ctx.job.log.append(kind, **event)
+        return None
+
+    def _kill_worker(self, job: Job, grace: float | None = None) -> None:
+        """SIGTERM the worker's process group, then SIGKILL it after the grace period."""
+        proc = self._processes.get(job.id)
+        if proc is None or proc.poll() is not None:
+            return
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            return
+        wait = self.settings.training.cancel_grace_s if grace is None else grace
+
+        def force() -> None:
+            try:
+                proc.wait(wait)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+
+        threading.Thread(target=force, name=f"kill-{job.id}", daemon=True).start()
+
+    def _mirror_run(self, job: Job, status: str) -> None:
+        """Keep runs.status (and error, metrics, finish time) in sync with the training job."""
+        if not job.ref_id:
+            return
+        conn = self._conn()
+        if status not in TERMINAL_STATUSES:
+            conn.execute("UPDATE runs SET status = ? WHERE id = ?", (status, job.ref_id))
+            return
+        metrics_path = Path(self.settings.paths.runs) / job.ref_id / "metrics.json"
+        metrics = metrics_path.read_text(encoding="utf-8") if metrics_path.is_file() else None
+        error = job.error
+        if error and job.final.get("hint"):
+            error = f"{error} ({job.final.get('error_kind', 'error')}). {job.final['hint']}"
+        conn.execute(
+            "UPDATE runs SET status = ?, finished_at = ?, error = ?, metrics_json = COALESCE(?, metrics_json)"
+            " WHERE id = ?",
+            (status, _now(), error, metrics, job.ref_id),
+        )
 
 
 _manager: JobManager | None = None
