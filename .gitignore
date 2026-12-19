@@ -14,3 +14,7 @@ data/
 frontend/dist/
 *.safetensors
 .sdlc/worktrees/
+
+# Downloaded datasets (e.g. CORD-v2) — never commit
+dataset/
+dataset/
