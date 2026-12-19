@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import json
-import zipfile
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from fixtures.zipfactory import ac1_zip, cord_fields, jpg_bytes, labels_jsonl, make_zip, pdf_bytes, png_bytes
+from fixtures.zipfactory import ac1_zip, cord_fields, labels_jsonl, make_zip, pdf_bytes, png_bytes
 
 from app.core import registry
 from app.core.config import Settings
@@ -138,7 +136,9 @@ def test_garbage_label_lines_reported(client: TestClient) -> None:
     blob = make_zip(
         {
             "images/a.png": png_bytes(),
-            "labels.jsonl": labels_jsonl(["not json", '{"no_image": 1}', {"image": "a.png", "fields": {"x": 1}}]),
+            "labels.jsonl": labels_jsonl(
+                ["not json", '{"no_image": 1}', {"image": "a.png", "fields": {"x": 1}}]
+            ),
         }
     )
     r = upload(client, blob, schema=json.dumps({"total": "number"}))
@@ -229,8 +229,14 @@ def test_put_schema_revalidates_and_keeps_splits(client: TestClient, ds: str) ->
 
     r = client.put(
         f"/api/datasets/{ds}/schema",
-        json={"schema": {"menu": [{"name": "text", "count": "number", "price": "number"}],
-                         "subtotal": "number", "tax": "number", "total": "number"}},
+        json={
+            "schema": {
+                "menu": [{"name": "text", "count": "number", "price": "number"}],
+                "subtotal": "number",
+                "tax": "number",
+                "total": "number",
+            }
+        },
     )
     assert r.json()["invalid"] == 1
     after = {x["id"]: x["split"] for x in client.get(f"/api/datasets/{ds}/rows").json()["items"]}
@@ -247,7 +253,11 @@ def test_delete_removes_rows_and_files(client: TestClient, settings: Settings, d
     assert not folder.exists()
     assert client.get(f"/api/datasets/{ds}").status_code == 404
     assert client.delete(f"/api/datasets/{ds}").status_code == 404
-    n = registry.connect(settings).execute("SELECT COUNT(*) FROM rows WHERE dataset_id=?", (ds,)).fetchone()[0]
+    n = (
+        registry.connect(settings)
+        .execute("SELECT COUNT(*) FROM rows WHERE dataset_id=?", (ds,))
+        .fetchone()[0]
+    )
     assert n == 0
     assert client.delete("/api/datasets/..").status_code in (404, 405)
 
@@ -298,11 +308,16 @@ def test_cord_concurrent_import_single_dataset(client: TestClient, cord: Path) -
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(3) as pool:
-        ids = {r.json()["dataset"]["id"] for r in pool.map(lambda _: client.post("/api/datasets/sample/cord"), range(3))}
+        ids = {
+            r.json()["dataset"]["id"]
+            for r in pool.map(lambda _: client.post("/api/datasets/sample/cord"), range(3))
+        }
     assert len(ids) == 1
 
 
-def test_cord_missing_and_download_fails_is_502(client: TestClient, settings: Settings, tmp_path: Path, monkeypatch) -> None:
+def test_cord_missing_and_download_fails_is_502(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch
+) -> None:
     settings.paths.cord_local = tmp_path / "nope"
     import huggingface_hub
 
@@ -329,12 +344,30 @@ def test_schema_cord_paths_and_errors() -> None:
         ("tax", "number"),
         ("total", "number"),
     ]
-    errs = c.validate({"menu": [{"name": 5, "count": "1", "price": "abc", "x": 1}], "total": True, "extra": 1})
+    errs = c.validate(
+        {"menu": [{"name": 5, "count": "1", "price": "abc", "x": 1}], "total": True, "extra": 1}
+    )
     joined = " | ".join(errs)
-    for needle in ("menu[0].name", "menu[0].price", "unexpected field 'menu[0].x'", "missing field 'subtotal'",
-                   "missing field 'tax'", "'total'", "unexpected field 'extra'"):
+    for needle in (
+        "menu[0].name",
+        "menu[0].price",
+        "unexpected field 'menu[0].x'",
+        "missing field 'subtotal'",
+        "missing field 'tax'",
+        "'total'",
+        "unexpected field 'extra'",
+    ):
         assert needle in joined, (needle, errs)
-    for bad in [[], "x", {}, {"a": []}, {"a": [{"b": [{"c": "text"}]}]}, {"a": 1}, {"../x": "text"}, {"a": {}}]:
+    for bad in [
+        [],
+        "x",
+        {},
+        {"a": []},
+        {"a": [{"b": [{"c": "text"}]}]},
+        {"a": 1},
+        {"../x": "text"},
+        {"a": {}},
+    ]:
         with pytest.raises(SchemaError):
             compile_schema(bad)
     assert c.validate([]) and c.validate(None)
@@ -344,7 +377,17 @@ def test_schema_cord_paths_and_errors() -> None:
 
 
 @pytest.mark.parametrize(
-    "ref", ["/images/a.png", "/a.png", "C:/a.png", "..\\a.png", "images/../a.png", "sub/../../a.png", "images", "./"]
+    "ref",
+    [
+        "/images/a.png",
+        "/a.png",
+        "C:/a.png",
+        "..\\a.png",
+        "images/../a.png",
+        "sub/../../a.png",
+        "images",
+        "./",
+    ],
 )
 def test_unsafe_label_refs_reported_and_present_image_kept(client: TestClient, ref: str) -> None:
     lines = [{"image": "a.png", "fields": cord_fields("1")}, {"image": ref, "fields": cord_fields("2")}]
@@ -357,7 +400,9 @@ def test_unsafe_label_refs_reported_and_present_image_kept(client: TestClient, r
     assert [(x["image"], x["status"], x["fields"]["total"]) for x in rows] == [("a.png", "labeled", "1")]
 
 
-@pytest.mark.parametrize("ref", ["./a.png", "images/a.png", "images/./a.png", "images\\a.png", "images//a.png"])
+@pytest.mark.parametrize(
+    "ref", ["./a.png", "images/a.png", "images/./a.png", "images\\a.png", "images//a.png"]
+)
 def test_equivalent_refs_are_duplicates_not_overwrites(client: TestClient, ref: str) -> None:
     lines = [{"image": "a.png", "fields": cord_fields("1")}, {"image": ref, "fields": cord_fields("2")}]
     r = upload(client, make_zip({"images/a.png": png_bytes(), "labels.jsonl": labels_jsonl(lines)}))
@@ -390,7 +435,9 @@ def test_blank_names_400_and_nothing_saved(client: TestClient, settings: Setting
     r = upload(client, ac1_zip(), name=name)
     assert r.status_code in (400, 422)
     assert client.get("/api/datasets").json() == []
-    assert not any(Path(settings.paths.datasets).glob("*")) if Path(settings.paths.datasets).exists() else True
+    assert (
+        not any(Path(settings.paths.datasets).glob("*")) if Path(settings.paths.datasets).exists() else True
+    )
 
 
 def test_name_is_trimmed(client: TestClient) -> None:
