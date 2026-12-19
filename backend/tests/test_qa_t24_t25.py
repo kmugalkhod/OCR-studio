@@ -23,9 +23,6 @@ def _rows(settings: Settings, ds: str) -> list[dict]:
     return [dict(r) for r in conn.execute(q + " ELSE 2 END, image_path, id", (ds,))]
 
 
-@pytest.mark.xfail(
-    strict=True, reason="T-24 QA bug: _commit trusts the job-start row snapshot; drop marker with fix"
-)
 def test_human_label_saved_while_job_runs_is_not_overwritten(
     client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:

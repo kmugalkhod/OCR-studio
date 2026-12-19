@@ -365,3 +365,32 @@ def test_api_key_never_reaches_events_errors_or_logs(
     assert fake_key not in blob
     assert fake_key not in caplog.text
     assert "RateLimitError" in blob
+
+
+def test_human_label_written_while_the_job_runs_is_kept(
+    settings: Settings, tmp_path: Path, manager: JobManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA T-24: the commit must look at the row as it is now, not at the job-start snapshot."""
+    settings.autolabel.concurrency = 1
+    ds = make_dataset(settings, tmp_path, unlabeled=3, labeled=0)
+    gate = threading.Event()
+    client = FakeClient(gate=gate)
+    use_client(monkeypatch, client)
+    job = autolabel.start_job(manager, settings, ds)
+    assert client.started.wait(5)
+    human = cord_fields("7,777")
+    conn = registry.connect(settings)
+    edited = [r["id"] for r in rows_of(settings, ds)]  # every row, including the one in flight
+    for row_id in edited:
+        conn.execute(
+            "UPDATE rows SET fields_json = ?, status = 'labeled', source = 'human', verified = 1"
+            " WHERE id = ?",
+            (json.dumps(human), row_id),
+        )
+    gate.set()
+    job = run_to_end(manager, job.id)
+    assert job.status == "done" and job.progress["done"] == 3
+    for r in rows_of(settings, ds):
+        assert (json.loads(r["fields_json"]), r["source"], r["verified"]) == (human, "human", 1)
+        assert json.loads(r["claude_fields_json"]) == VALID  # Claude's answer kept for teacher accuracy
+    assert autolabel.teacher_accuracy(settings, ds)["rows"] == 3

@@ -244,32 +244,28 @@ def _model_name(client: Any) -> str:
 
 
 def _commit(conn: sqlite3.Connection, row: sqlite3.Row, result: RowResult, model: str, cost: float) -> None:
+    """Save one finished row. Human labels are never overwritten (FR-58).
+
+    The decision is made by the UPDATE itself against the row as it is now, not against the job-start
+    snapshot: a human may label the row (PATCH) while the job runs. The full Claude write only applies while
+    the row has no label or a Claude one; otherwise only the Claude columns are written.
+    """
     claude_json = json.dumps(result.fields, ensure_ascii=False)
     low = json.dumps(result.low_confidence)
-    has_human = row["fields_json"] is not None and row["source"] != "claude"
-    if has_human:  # FR-58: never overwrite human labels
+    tokens = result.tokens_in + result.tokens_out
+    status, error = ("invalid", "; ".join(result.errors)) if result.errors else ("labeled", None)
+    labelled_by_claude = conn.execute(
+        "UPDATE rows SET fields_json = ?, claude_fields_json = ?, status = ?, error = ?, source = 'claude',"
+        " verified = 0, low_confidence_json = ?, model = ?, tokens = ?, cost = ?"
+        " WHERE id = ? AND (fields_json IS NULL OR source = 'claude')",
+        (claude_json, claude_json, status, error, low, model, tokens, cost, row["id"]),
+    ).rowcount
+    if not labelled_by_claude:  # the row carries human/import labels now: keep them, store Claude's beside
         conn.execute(
             "UPDATE rows SET claude_fields_json = ?, low_confidence_json = ?, model = ?, tokens = ?, cost = ?"
             " WHERE id = ?",
-            (claude_json, low, model, result.tokens_in + result.tokens_out, cost, row["id"]),
+            (claude_json, low, model, tokens, cost, row["id"]),
         )
-        return
-    status, error = ("invalid", "; ".join(result.errors)) if result.errors else ("labeled", None)
-    conn.execute(
-        "UPDATE rows SET fields_json = ?, claude_fields_json = ?, status = ?, error = ?, source = 'claude',"
-        " verified = 0, low_confidence_json = ?, model = ?, tokens = ?, cost = ? WHERE id = ?",
-        (
-            claude_json,
-            claude_json,
-            status,
-            error,
-            low,
-            model,
-            result.tokens_in + result.tokens_out,
-            cost,
-            row["id"],
-        ),
-    )
 
 
 def run_autolabel(ctx: JobContext) -> None:
