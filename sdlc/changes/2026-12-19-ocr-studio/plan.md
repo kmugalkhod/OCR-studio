@@ -160,3 +160,5 @@ All backend tests: `MOCK_MODELS=1`, temp `OCR_STUDIO_CONFIG` + data dir per test
 
 ## Deviations
 <!-- Appended during build: date — what changed vs the plan — why. -->
+- 2026-12-19 — The 409-during-training block lives in `infer.set_local_block(reason)` (unloads the resident model; local ids then raise `InferenceBusyError`); `jobs.py` calls it based on the tier — keeps tier policy in the job manager and the guard in one place (T-11/T-15).
+- 2026-12-19 — Normalisation and flattening live in `core/normalize.py` (not `schema.py`), shared by metrics and later by `schema.py` — per the task breakdown (T-16).

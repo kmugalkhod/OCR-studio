@@ -16,6 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core import registry
 from app.core.config import REPO_ROOT, Settings, get_settings, mock_mode
+from app.core.jobs import JobManager, set_manager
 
 log = logging.getLogger(__name__)
 
@@ -77,9 +78,19 @@ def create_app(settings: Settings | None = None, static_dir: Path | None = None)
     settings = settings or get_settings()
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         registry.connect(settings)
-        yield
+        manager = JobManager(settings)
+        recovered = manager.recover()
+        if any(recovered.values()):
+            log.info("Startup recovery: %s", recovered)
+        app.state.jobs = manager
+        set_manager(manager)
+        try:
+            yield
+        finally:
+            manager.shutdown()
+            set_manager(None)
 
     app = FastAPI(
         title="OCR Studio",
