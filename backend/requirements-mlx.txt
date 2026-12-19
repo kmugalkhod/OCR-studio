@@ -1,0 +1,7 @@
+# Optional extra for real local inference and training on Apple Silicon (ADR-0007). Never installed in CI or
+# by `sdlc.py verify`; tests run with MOCK_MODELS=1 and never import MLX.
+# Install: .venv/bin/pip install -r backend/requirements-mlx.txt
+# Pin mlx-vlm to an exact version once it is verified on the Mac (see plan.md, Dependencies).
+-r requirements.txt
+mlx>=0.18
+mlx-vlm>=0.1.26

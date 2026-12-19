@@ -8,6 +8,7 @@ only one generation runs at a time. mlx-vlm is imported lazily and only outside 
 
 from __future__ import annotations
 
+import importlib.util
 import platform
 import re
 import threading
@@ -156,10 +157,49 @@ def resident_key() -> tuple[str, str | None] | None:
     return _resident["key"]
 
 
+def training_block_reason(memory_gb: float | None, settings: Settings | None = None) -> str | None:
+    """The 409 reason for local inference while training runs on this machine, or None (ADR-0008).
+
+    Below `inference.local_during_training_min_gb` the training process needs the memory, so local models
+    are paused. Unknown memory is treated as small.
+    """
+    settings = settings or get_settings()
+    threshold = settings.inference.local_during_training_min_gb
+    if memory_gb is not None and memory_gb >= threshold:
+        return None
+    return (
+        "Training in progress: local models are paused on machines with less than "
+        f"{threshold:g} GB of memory. Claude is still available."
+    )
+
+
+def training_started(memory_gb: float | None, settings: Settings | None = None) -> bool:
+    """Call when training starts: blocks (and unloads) local inference on small tiers; True if blocked."""
+    reason = training_block_reason(memory_gb, settings)
+    if reason:
+        set_local_block(reason)
+    return reason is not None
+
+
+def training_finished() -> None:
+    """Call when the training run ends (any status): local inference is allowed again."""
+    set_local_block(None)
+
+
+def mlx_installed() -> bool:
+    """True when mlx-vlm can be imported. Checks the import spec only, so MLX is never loaded here."""
+    try:
+        return importlib.util.find_spec("mlx_vlm") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 def local_unavailable_reason() -> str | None:
     """Why local models cannot run on this machine at all, or None when they can."""
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         return "Local models need Apple Silicon (MLX). Use Claude, or enable MOCK_MODELS=1 for a demo."
+    if not mlx_installed():
+        return "mlx-vlm is not installed. Run: .venv/bin/pip install -r backend/requirements-mlx.txt"
     return None
 
 
@@ -169,7 +209,7 @@ def _import_mlx_vlm() -> Any:
         import mlx_vlm  # noqa: PLC0415 - lazy by design (ADR-0007)
     except ImportError as exc:  # pragma: no cover - depends on the optional extra
         raise ModelUnavailableError(
-            "mlx-vlm is not installed. Install backend/requirements-mlx.txt on Apple Silicon."
+            "mlx-vlm is not installed. Run: .venv/bin/pip install -r backend/requirements-mlx.txt"
         ) from exc
     return mlx_vlm
 
@@ -182,16 +222,21 @@ class MLXPredictor:
         self.settings = settings
 
     def _ensure_loaded(self, mlx_vlm: Any) -> tuple[Any, Any]:
+        """Load (base, adapter) unless it is already resident; a different pair replaces the old one."""
         adapter = self.resolved.adapter_path
         key = (str(self.resolved.hf_repo), str(adapter) if adapter else None)
         if _resident["key"] != key:
+            if adapter is not None and not adapter.is_file():
+                raise ModelUnavailableError(
+                    f"Adapter for {self.resolved.model_id} is missing ({adapter.name})"
+                )
             _resident.update(key=None, model=None, processor=None)
             kwargs = {"adapter_path": str(adapter.parent)} if adapter else {}
             model, processor = mlx_vlm.load(self.resolved.hf_repo, **kwargs)
             _resident.update(key=key, model=model, processor=processor)
         return _resident["model"], _resident["processor"]
 
-    def predict(  # pragma: no cover - needs Apple Silicon and mlx-vlm; covered by the manual smoke run
+    def predict(
         self, image_path: Path, schema: dict[str, Any], *, temperature: float | None = None
     ) -> Prediction:
         """Generate the JSON answer for one image with the resident model."""
