@@ -8,7 +8,8 @@ stdout:
 - {"type": "metric", "step", "total_steps", "epoch", "train_loss", "val_loss"?}
 - {"type": "progress", "phase": "download"|"train", "progress", "step"?, "total_steps"?, "eta_s"?}
 
-Failures carry `error_kind` (`oom`, `not_apple_silicon`, `download`, `error`), `error` and `hint`.
+Failures carry `error_kind` (`oom`, `not_apple_silicon`, `mlx_missing`, `download`, `error`), `error`
+and `hint`.
 It keeps the best adapter by val loss as adapters.safetensors (+ adapter_config.json) and writes metrics.json
 and train.log. It never opens the registry. Exit codes: 0 done, 1 failed, 3 cancelled.
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import platform
 import shutil
 import signal
 import sys
@@ -46,10 +48,15 @@ DOWNLOAD_ERROR_TYPES = {
 HINTS = {
     "oom": "Out of memory. Pick a lower tier, or reduce max_pixels, batch size or LoRA rank.",
     "not_apple_silicon": "Training needs an Apple Silicon Mac with native arm64 Python and mlx-vlm.",
+    "mlx_missing": "mlx / mlx-vlm are not installed. Run: pip install -r backend/requirements-mlx.txt",
     "download": "The base model could not be downloaded. Check the network and the Hugging Face repo id, "
     "then retry; finished downloads stay in the HF cache.",
     "error": "Training failed. See train.log in the run folder for details.",
 }
+
+
+def _apple_silicon() -> bool:
+    return platform.system() == "Darwin" and platform.machine() == "arm64"
 
 
 def classify_error(exc: BaseException) -> dict[str, str]:
@@ -59,9 +66,10 @@ def classify_error(exc: BaseException) -> dict[str, str]:
     lowered = text.lower()
     if isinstance(exc, MemoryError) or any(marker in lowered for marker in OOM_MARKERS):
         kind = "oom"
-    elif isinstance(exc, NotAppleSiliconError) or (
-        isinstance(exc, ImportError) and getattr(exc, "name", "") and str(exc.name).startswith("mlx")
-    ):
+    elif isinstance(exc, ImportError) and str(getattr(exc, "name", "") or "").startswith("mlx"):
+        # A missing mlx module on Apple Silicon is an install problem, not a hardware one.
+        kind = "mlx_missing" if _apple_silicon() else "not_apple_silicon"
+    elif isinstance(exc, NotAppleSiliconError):
         kind = "not_apple_silicon"
     elif isinstance(exc, DownloadError) or names & DOWNLOAD_ERROR_TYPES:
         kind = "download"
