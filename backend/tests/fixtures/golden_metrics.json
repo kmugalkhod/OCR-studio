@@ -1,0 +1,94 @@
+{
+  "_about": "10 hand-written gold/pred pairs with hand-computed metrics (FR-32). Counts are exact; P/R/F1 are rounded to 6 decimals. F1 = 2TP/(pred+gold). Written before the metric code.",
+  "schema": {
+    "store": "text",
+    "date": "date",
+    "menu": [{"name": "text", "count": "number", "price": "number"}],
+    "subtotal": "number",
+    "tax": "number",
+    "total": "number"
+  },
+  "field_types": {
+    "store": "text",
+    "date": "date",
+    "menu.name": "list item",
+    "menu.count": "list item",
+    "menu.price": "list item",
+    "subtotal": "number",
+    "tax": "number",
+    "total": "number"
+  },
+  "pairs": [
+    {
+      "note": "perfect after normalisation: case, whitespace, $ and 4.50 == 4.5",
+      "gold": {"store": "Cafe Mola", "date": "2024-01-05", "menu": [{"name": "Latte", "count": "1", "price": "4.50"}], "total": "4.50"},
+      "pred": {"store": "cafe  mola ", "date": "2024-01-05", "menu": [{"name": "latte", "count": "1", "price": "$4.5"}], "total": 4.5}
+    },
+    {
+      "note": "list order does not matter; 1,000.00 == 1000; one wrong count",
+      "gold": {"menu": [{"name": "A", "count": "1", "price": "10.00"}, {"name": "B", "count": "2", "price": "1,000.00"}], "total": "1,010.00"},
+      "pred": {"menu": [{"name": "B", "count": "3", "price": 1000}, {"name": "A", "count": "1", "price": "10"}], "total": "1010"}
+    },
+    {
+      "note": "Rp prefix and thousands separators; store off by one letter",
+      "gold": {"store": "Toko Abadi", "total": "Rp 25,000", "tax": "2,500"},
+      "pred": {"store": "Toko Abad", "total": "25000", "tax": "2500"}
+    },
+    {
+      "note": "invalid JSON prediction: nothing predicted, all gold missed",
+      "gold": {"store": "Bakery", "total": "12.00", "menu": [{"name": "Bread", "count": "1", "price": "12.00"}]},
+      "pred": null
+    },
+    {
+      "note": "hallucinated extra item and wrong total",
+      "gold": {"menu": [{"name": "Tea", "count": "1", "price": "3"}], "total": 3},
+      "pred": {"menu": [{"name": "Tea", "count": "1", "price": "3"}, {"name": "Cake", "count": "1", "price": "5"}], "total": "8"}
+    },
+    {
+      "note": "missed item; empty gold tax is no value, so a predicted tax is a false positive; null subtotal",
+      "gold": {"menu": [{"name": "Soup", "count": "1", "price": "7"}, {"name": "Rice", "count": "2", "price": "4"}], "subtotal": "15", "tax": "", "total": 15},
+      "pred": {"menu": [{"name": "Soup", "count": "1", "price": "7"}], "subtotal": null, "tax": "0", "total": "15.00"}
+    },
+    {
+      "note": "multiset: three identical gold items, two predicted",
+      "gold": {"menu": [{"name": "Water", "count": "1", "price": "1"}, {"name": "Water", "count": "1", "price": "1"}, {"name": "Water", "count": "1", "price": "1"}]},
+      "pred": {"menu": [{"name": "water", "count": "1", "price": "1"}, {"name": "Water", "count": "1", "price": "1"}]}
+    },
+    {
+      "note": "trailing space in date, collapsed whitespace and accents, euro sign",
+      "gold": {"date": "05/01/2024", "store": "Le  Petit Café", "total": "€ 9.90"},
+      "pred": {"date": "05/01/2024 ", "store": "le petit café", "total": "9.9"}
+    },
+    {
+      "note": "pound, yen and rupee signs; wrong tax",
+      "gold": {"subtotal": "£1,200", "tax": "¥ 60", "total": "₹1,260.00"},
+      "pred": {"subtotal": "1200.0", "tax": "61", "total": "1,260"}
+    },
+    {
+      "note": "missed date; extra field outside the schema counts as a false positive",
+      "gold": {"store": "Kedai", "date": "2024-02-01", "total": "5"},
+      "pred": {"store": "Kedai", "total": "5", "cashier": "Ana"}
+    }
+  ],
+  "expected": {
+    "per_field": {
+      "store":      {"tp": 3, "pred": 4, "gold": 5,  "precision": 0.75,     "recall": 0.6,      "f1": 0.666667},
+      "date":       {"tp": 2, "pred": 2, "gold": 3,  "precision": 1.0,      "recall": 0.666667, "f1": 0.8},
+      "menu.name":  {"tp": 7, "pred": 8, "gold": 10, "precision": 0.875,    "recall": 0.7,      "f1": 0.777778},
+      "menu.count": {"tp": 6, "pred": 8, "gold": 10, "precision": 0.75,     "recall": 0.6,      "f1": 0.666667},
+      "menu.price": {"tp": 7, "pred": 8, "gold": 10, "precision": 0.875,    "recall": 0.7,      "f1": 0.777778},
+      "subtotal":   {"tp": 1, "pred": 1, "gold": 2,  "precision": 1.0,      "recall": 0.5,      "f1": 0.666667},
+      "tax":        {"tp": 1, "pred": 3, "gold": 2,  "precision": 0.333333, "recall": 0.5,      "f1": 0.4},
+      "total":      {"tp": 7, "pred": 8, "gold": 9,  "precision": 0.875,    "recall": 0.777778, "f1": 0.823529},
+      "cashier":    {"tp": 0, "pred": 1, "gold": 0,  "precision": 0.0,      "recall": 0.0,      "f1": 0.0}
+    },
+    "micro": {"tp": 34, "pred": 43, "gold": 51, "precision": 0.790698, "recall": 0.666667, "f1": 0.723404},
+    "by_type": {
+      "text":      {"tp": 3,  "pred": 4,  "gold": 5,  "precision": 0.75,     "recall": 0.6,      "f1": 0.666667},
+      "date":      {"tp": 2,  "pred": 2,  "gold": 3,  "precision": 1.0,      "recall": 0.666667, "f1": 0.8},
+      "list item": {"tp": 20, "pred": 24, "gold": 30, "precision": 0.833333, "recall": 0.666667, "f1": 0.740741},
+      "number":    {"tp": 9,  "pred": 12, "gold": 13, "precision": 0.75,     "recall": 0.692308, "f1": 0.72},
+      "other":     {"tp": 0,  "pred": 1,  "gold": 0,  "precision": 0.0,      "recall": 0.0,      "f1": 0.0}
+    }
+  }
+}
