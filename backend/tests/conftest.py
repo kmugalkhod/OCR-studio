@@ -41,3 +41,13 @@ def static_dir(tmp_path: Path) -> Path:
 def client(settings: Settings, static_dir: Path) -> Iterator[TestClient]:
     with TestClient(create_app(settings, static_dir=static_dir), base_url="http://127.0.0.1:8000") as c:
         yield c
+
+
+@pytest.fixture(autouse=True)
+def _fresh_sse_exit_event() -> Iterator[None]:
+    """sse-starlette caches one exit Event bound to the first event loop; each TestClient has its own loop."""
+    from sse_starlette.sse import AppStatus
+
+    AppStatus.should_exit_event = None
+    yield
+    AppStatus.should_exit_event = None
