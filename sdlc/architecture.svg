@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2452" height="1041" viewBox="0 0 2452 1041">
+<style>text{font-family:Inter, Segoe UI, Helvetica, Arial, sans-serif} .n{font-size:13px;font-weight:600;fill:#0F172A;text-anchor:middle;dominant-baseline:central}} .g{font-size:12px;font-weight:700;letter-spacing:.06em;fill:#475569} .l{font-size:11px;fill:#475569;text-anchor:middle;dominant-baseline:central} .k{font-size:12px;fill:#475569;dominant-baseline:central}</style>
+<defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.5" flood-color="#0F172A" flood-opacity=".10"/></filter>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748B"/></marker></defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<text x="36" y="38" style="font-size:20px;font-weight:700;fill:#0F172A">OCR Studio — architecture</text>
+<text x="36" y="60" style="font-size:12px;fill:#475569">Status: proposed  ·  from ARCHITECTURE.md  ·  layout: Graphviz</text>
+<g transform="translate(36,78)">
+<rect x="226.01" y="146.0" width="163.98000000000002" height="116.0" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="479.49" y="8.0" width="1557.01" height="380.0" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="1326.8" y="455.0" width="206.5" height="116.0" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<rect x="1850.0" y="396.0" width="194.0" height="449.0" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+<path d="M136.2,215.0 C167.5,215.0 204.7,215.0 236.4,215.0 L245.6,215.0" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M370.5,214.8 C405.9,214.6 451.0,214.5 489.9,214.3 L499.1,214.3" fill="none" stroke="#64748B" stroke-width="2.8" marker-end="url(#ar)"/>
+<path d="M499.2,231.6 C488.9,233.4 478.5,235.0 468.5,236.0 C438.6,239.0 430.8,239.4 401.0,236.0 C393.9,235.2 386.6,234.1 379.2,232.7 L370.0,230.9" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+<path d="M653.6,188.0 C753.6,155.4 935.4,101.2 1095.7,81.0 C1192.8,68.8 1218.1,76.3 1315.8,81.0 C1412.8,85.7 1440.4,73.6 1533.3,102.0 C1553.7,108.3 1574.7,118.6 1592.7,128.9 L1600.7,133.6" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M653.7,228.1 C731.3,241.7 855.3,261.3 963.5,269.0 C1008.4,272.2 1019.7,269.3 1064.7,269.0 C1116.8,268.7 1490.6,236.2 1533.3,266.0 C1544.9,274.1 1534.6,285.6 1544.3,296.0 C1548.5,300.6 1553.3,304.8 1558.5,308.5 L1566.2,313.8" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M609.8,241.3 C630.1,257.2 657.5,276.5 684.5,289.0 C720.6,305.7 763.4,317.2 798.8,324.9 L808.0,326.8" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1543.9,239.9 C1429.3,227.5 1233.5,208.3 1064.7,201.0 C1019.8,199.1 1008.5,200.2 963.5,201.0 C860.1,202.7 741.2,207.1 663.0,210.3 L653.6,210.7" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+<path d="M1720.2,188.1 C1728.0,193.2 1735.3,199.1 1741.3,206.0 C1773.3,243.2 1756.1,265.6 1772.3,312.0 C1798.2,386.7 1821.1,399.9 1839.0,477.0 C1846.8,510.4 1831.5,602.1 1850.0,631.0 C1853.5,636.4 1857.6,641.3 1862.3,645.7 L1869.5,651.9" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1711.6,188.5 C1721.9,193.7 1732.1,199.6 1741.3,206.0 C1757.2,217.1 1757.8,224.0 1772.3,237.0 C1800.6,262.5 1821.8,257.0 1839.0,291.0 C1862.5,337.4 1822.5,480.8 1850.0,525.0 C1854.4,532.1 1860.2,538.4 1866.7,543.8 L1874.0,549.4" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1720.2,162.2 C1761.9,167.2 1810.7,180.9 1839.0,216.0 C1864.3,247.4 1831.3,361.3 1850.0,397.0 C1856.8,409.9 1866.8,421.2 1877.9,431.0 L1884.9,436.8" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1721.7,313.7 C1729.0,308.7 1735.8,302.8 1741.3,296.0 C1782.2,244.9 1729.3,201.4 1772.3,152.0 C1796.5,124.0 1834.2,108.3 1868.2,99.4 L1877.2,97.2" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1709.5,368.4 C1721.3,375.6 1732.6,384.4 1741.3,395.0 C1747.6,402.7 1843.7,729.3 1850.0,737.0 C1854.8,742.8 1860.4,748.1 1866.4,752.9 L1873.7,758.3" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M2016.8,88.0 C2068.3,88.0 2139.3,88.0 2196.3,88.0 L2205.6,88.0" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M932.6,336.1 C980.9,335.4 1049.1,334.3 1105.2,333.5 L1114.5,333.4" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M896.3,309.8 C913.7,292.0 938.3,269.3 963.5,254.0 C1004.5,229.0 1021.8,237.6 1064.7,216.0 C1097.8,199.4 1132.7,177.0 1159.5,158.6 L1167.1,153.3" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M880.6,364.3 C893.3,397.8 920.0,453.5 963.5,480.0 C1078.9,550.2 1241.1,547.7 1340.3,537.3 L1349.7,536.3" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1349.9,497.6 C1241.0,461.1 1046.1,395.6 941.9,360.6 L933.0,357.6" fill="none" stroke="#64748B" stroke-width="2.8" marker-end="url(#ar)"/>
+<path d="M1297.1,315.2 C1366.3,302.3 1461.7,284.5 1534.7,270.9 L1543.9,269.2" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+<path d="M1316.0,147.9 C1319.6,148.6 1323.2,149.3 1326.8,150.0 C1418.4,167.6 1456.4,135.1 1533.3,188.0 C1541.0,193.3 1537.3,199.8 1544.3,206.0 C1549.5,210.7 1555.3,214.9 1561.4,218.8 L1569.2,223.5" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+<path d="M1297.1,333.9 C1370.8,335.4 1474.4,337.5 1548.7,339.1 L1558.1,339.3" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1316.2,103.3 C1319.8,102.9 1323.3,102.4 1326.8,102.0 C1523.6,79.4 1574.2,91.1 1772.3,88.0 C1803.6,87.5 1838.0,87.4 1868.0,87.5 L1877.1,87.5" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M876.7,364.5 C886.2,406.9 910.4,487.8 963.5,531.0 C1229.6,747.6 1674.8,720.1 1860.6,697.0 L1869.7,695.8" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1316.0,123.4 C1379.7,123.2 1461.3,125.5 1533.3,135.0 C1540.8,136.0 1548.5,137.3 1556.3,138.8 L1565.4,140.6" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1297.0,349.8 C1449.6,381.2 1750.7,448.8 1839.0,510.0 C1845.8,514.7 1843.8,519.5 1850.0,525.0 C1855.0,529.4 1860.5,533.6 1866.1,537.6 L1873.9,542.8" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1509.2,521.4 C1591.9,520.2 1725.7,522.2 1839.0,543.0 C1847.4,544.5 1856.1,546.6 1864.7,548.9 L1873.6,551.4" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1478.0,551.5 C1543.5,589.0 1665.5,657.6 1772.3,711.0 C1802.2,726.0 1835.6,741.4 1865.0,754.7 L1873.6,758.5" fill="none" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/>
+<path d="M1730.0,790.0 C1772.3,790.0 1823.0,790.0 1864.7,790.0 L1874.0,790.0" fill="none" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/>
+<rect x="152.0" y="199.0" width="78.0" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="191.0" y="209.0" class="l">UI actions</text>
+<rect x="398.9" y="198.4" width="71.6" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="434.7" y="208.4" class="l">REST JSON</text>
+<rect x="389.3" y="220.0" width="90.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="434.7" y="230.0" class="l">SSE progress</text>
+<rect x="962.3" y="69.6" width="103.6" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="79.6" class="l">import, review</text>
+<rect x="971.9" y="253.0" width="84.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="263.0" class="l">OCR request</text>
+<rect x="660.0" y="273.0" width="142.0" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="731.0" y="283.0" class="l">start, pause, cancel</text>
+<rect x="968.7" y="183.9" width="90.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="193.9" class="l">replay, tail</text>
+<rect x="1760.2" y="296.0" width="90.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="306.0" class="l">rows, schema</text>
+<rect x="1779.4" y="221.0" width="52.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="231.0" class="l">images</text>
+<rect x="1763.4" y="158.9" width="84.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="168.9" class="l">read sample</text>
+<rect x="1757.0" y="93.0" width="97.2" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="103.0" class="l">api model ids</text>
+<rect x="1760.2" y="481.6" width="90.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="491.6" class="l">load weights</text>
+<rect x="2037.6" y="72.0" width="154.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="2115.0" y="82.0" class="l">HTTPS chat completions</text>
+<rect x="965.5" y="318.2" width="97.2" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="328.2" class="l">runs, threads</text>
+<rect x="965.5" y="200.0" width="97.2" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="210.0" class="l">runs, threads</text>
+<rect x="962.3" y="464.0" width="103.6" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="474.0" class="l">spawn, SIGTERM</text>
+<rect x="943.1" y="354.9" width="142.0" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1014.1" y="364.9" class="l">JSON lines on stdout</text>
+<rect x="1396.9" y="256.7" width="65.2" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1429.5" y="266.7" class="l">progress</text>
+<rect x="1377.7" y="134.0" width="103.6" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1429.5" y="144.0" class="l">progress, cost</text>
+<rect x="1400.1" y="318.7" width="58.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1429.5" y="328.7" class="l">predict</text>
+<rect x="1600.6" y="71.7" width="84.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1642.8" y="81.7" class="l">label twice</text>
+<rect x="1403.3" y="671.1" width="52.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1429.5" y="681.1" class="l">status</text>
+<rect x="1387.3" y="107.4" width="84.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1429.5" y="117.4" class="l">save labels</text>
+<rect x="1613.4" y="390.4" width="58.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1642.8" y="400.4" class="l">reports</text>
+<rect x="1552.6" y="505.1" width="180.4" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1642.8" y="515.1" class="l">train data in, adapter out</text>
+<rect x="1597.4" y="575.7" width="90.8" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1642.8" y="585.7" class="l">base weights</text>
+<rect x="1753.8" y="774.0" width="103.6" height="20" rx="10" fill="#FFFFFF" stroke="#E2E8F0"/><text x="1805.6" y="784.0" class="l">first download</text>
+<rect x="234.01" y="153.0" width="71" height="22" rx="6" fill="#F8FAFC"/><text x="241.01" y="164.0" class="g" dominant-baseline="central">BROWSER</text>
+<rect x="487.49" y="15.0" width="358" height="22" rx="6" fill="#F8FAFC"/><text x="494.49" y="26.0" class="g" dominant-baseline="central">OCR STUDIO SERVER - UVICORN 127.0.0.1:8000</text>
+<rect x="1334.8" y="462.0" width="276" height="22" rx="6" fill="#F8FAFC"/><text x="1341.8" y="473.0" class="g" dominant-baseline="central">TRAINING SUBPROCESS - CAFFEINATE</text>
+<rect x="1858.0" y="403.0" width="96" height="22" rx="6" fill="#F8FAFC"/><text x="1865.0" y="414.0" class="g" dominant-baseline="central">LOCAL DISK</text>
+<g filter="url(#sh)"><rect x="0.0040000000000048885" y="188.0" width="136" height="54" rx="27.0" fill="#F1F5F9" stroke="#64748B" stroke-width="1.6"/></g><text x="68.004" y="215.0" class="n">Builder</text>
+<g filter="url(#sh)"><rect x="246.0" y="188.0" width="124" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="308.0" y="215.0" class="n">React SPA</text>
+<g filter="url(#sh)"><rect x="499.5" y="187.0" width="154" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="576.5" y="214.0" class="n">FastAPI routers</text>
+<g filter="url(#sh)"><rect x="1565.8" y="134.0" width="154" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="1642.8" y="161.0" class="n">Dataset service</text>
+<g filter="url(#sh)"><rect x="1558.3" y="314.0" width="169" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="1642.8" y="341.0" class="n">Inference service</text>
+<g filter="url(#sh)"><rect x="1877.5" y="61.0" width="139" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="1947.0" y="88.0" class="n">Claude client</text>
+<g filter="url(#sh)"><rect x="808.49" y="310.0" width="124" height="54" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.6"/></g><text x="870.49" y="337.0" class="n">Job manager</text>
+<g filter="url(#sh)"><polygon points="1558.3,224.0 1741.3,224.0 1727.3,278.0 1544.3,278.0" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.6"/></g><text x="1642.8" y="251.0" class="n">Event log per job</text>
+<g filter="url(#sh)"><polygon points="1128.8,305.0 1282.8,305.0 1296.8,332.0 1282.8,359.0 1128.8,359.0 1114.8,332.0" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/></g><text x="1205.8" y="332.0" class="n">Eval job thread</text>
+<g filter="url(#sh)"><polygon points="1109.8,99.0 1301.8,99.0 1315.8,126.0 1301.8,153.0 1109.8,153.0 1095.8,126.0" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/></g><text x="1205.8" y="126.0" class="n">Autolabel job thread</text>
+<g filter="url(#sh)"><polygon points="1364.0,497.0 1495.0,497.0 1509.0,524.0 1495.0,551.0 1364.0,551.0 1350.0,524.0" fill="#ECFDF5" stroke="#059669" stroke-width="1.6"/></g><text x="1429.5" y="524.0" class="n">Train worker</text>
+<g filter="url(#sh)"><path d="M1870.0,657.0 a77.0,8 0 0 0 154,0 v54 a77.0,8 0 0 1 -154,0 z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/><ellipse cx="1947.0" cy="657.0" rx="77.0" ry="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/></g><text x="1947.0" y="688.0" class="n">SQLite registry</text>
+<g filter="url(#sh)"><path d="M1874.0,551.0 a73.0,8 0 0 0 146,0 v54 a73.0,8 0 0 1 -146,0 z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/><ellipse cx="1947.0" cy="551.0" rx="73.0" ry="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/></g><text x="1947.0" y="582.0" class="n">Data directory</text>
+<g filter="url(#sh)"><path d="M1881.5,445.0 a65.5,8 0 0 0 131,0 v54 a65.5,8 0 0 1 -131,0 z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/><ellipse cx="1947.0" cy="445.0" rx="65.5" ry="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/></g><text x="1947.0" y="476.0" class="n">CORD parquet</text>
+<g filter="url(#sh)"><path d="M1874.0,763.0 a73.0,8 0 0 0 146,0 v54 a73.0,8 0 0 1 -146,0 z" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/><ellipse cx="1947.0" cy="763.0" rx="73.0" ry="8" fill="#FFFBEB" stroke="#D97706" stroke-width="1.6"/></g><text x="1947.0" y="794.0" class="n">HF model cache</text>
+<g filter="url(#sh)"><rect x="2206.0" y="56.0" width="174" height="64" rx="32.0" fill="#F1F5F9" stroke="#64748B" stroke-width="1.6"/></g><text x="2293.0" y="79.5" class="n">LiteLLM proxy to</text><text x="2293.0" y="96.5" class="n">Claude</text>
+<g filter="url(#sh)"><rect x="1555.8" y="763.0" width="174" height="54" rx="27.0" fill="#F1F5F9" stroke="#64748B" stroke-width="1.6"/></g><text x="1642.8" y="790.0" class="n">Hugging Face Hub</text>
+</g>
+<rect x="36" y="963.0" width="22" height="16" rx="8" fill="#F1F5F9" stroke="#64748B" stroke-width="1.4"/><text x="66" y="971.0" class="k">User or external system</text>
+<rect x="248.4" y="963.0" width="22" height="16" rx="3" fill="#EFF6FF" stroke="#2563EB" stroke-width="1.4"/><text x="278.4" y="971.0" class="k">Service / component</text>
+<rect x="433.6" y="963.0" width="22" height="16" rx="3" fill="#ECFDF5" stroke="#059669" stroke-width="1.4"/><text x="463.6" y="971.0" class="k">Background job</text>
+<rect x="584.8" y="963.0" width="22" height="16" rx="3" fill="#FFFBEB" stroke="#D97706" stroke-width="1.4"/><text x="614.8" y="971.0" class="k">Data store</text>
+<rect x="708.8" y="963.0" width="22" height="16" rx="3" fill="#F5F3FF" stroke="#7C3AED" stroke-width="1.4"/><text x="738.8" y="971.0" class="k">Queue / stream</text>
+<path d="M860.0,971.0 h26" stroke="#64748B" stroke-width="1.6" marker-end="url(#ar)"/><text x="894.0" y="971.0" class="k">Request / call</text>
+<path d="M1015.2,971.0 h26" stroke="#64748B" stroke-width="1.6" stroke-dasharray="6 5" marker-end="url(#ar)"/><text x="1049.2" y="971.0" class="k">Async or optional</text>
+<path d="M1190.8,971.0 h26" stroke="#64748B" stroke-width="2.8" marker-end="url(#ar)"/><text x="1224.8" y="971.0" class="k">Main data flow</text>
+</svg>
