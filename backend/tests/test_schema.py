@@ -134,7 +134,5 @@ def test_infer_template_from_labels() -> None:
         "items": [{"name": "text", "qty": "number"}],
         "note": "text",
     }
-    assert compile_schema(template).validate(
-        {"store": "C", "total": "1", "items": [], "note": None}
-    ) == []
+    assert compile_schema(template).validate({"store": "C", "total": "1", "items": [], "note": None}) == []
     assert infer_template([]) == DEFAULT_CORD_SCHEMA
