@@ -23,7 +23,9 @@ def _status(c: TestClient, run_id: str) -> dict:
     return c.get(f"/api/runs/{run_id}").json()
 
 
-def test_graceful_restart_during_run_kills_worker_and_shows_reason(settings: Settings, static_dir: Path) -> None:
+def test_graceful_restart_during_run_kills_worker_and_shows_reason(
+    settings: Settings, static_dir: Path
+) -> None:
     settings.mock.steps = 1000
     settings.mock.step_delay_ms = 20
     make_dataset(settings)
@@ -61,7 +63,10 @@ def test_concurrent_posts_never_run_two_workers(client: TestClient, settings: Se
     settings.mock.step_delay_ms = 10
     make_dataset(settings)
     with ThreadPoolExecutor(5) as pool:
-        runs = [r.json() for r in pool.map(lambda _: client.post("/api/runs", json={"dataset_id": "ds1"}), range(5))]
+        runs = [
+            r.json()
+            for r in pool.map(lambda _: client.post("/api/runs", json={"dataset_id": "ds1"}), range(5))
+        ]
     assert len({r["id"] for r in runs}) == 5
     max_running = 0
     deadline = time.monotonic() + 60
@@ -113,7 +118,9 @@ def test_training_files_never_contain_test_rows(client: TestClient, settings: Se
     assert text.count("\n") == 4
 
 
-def test_unverified_test_split_409_counts_and_verifying_unblocks(client: TestClient, settings: Settings) -> None:
+def test_unverified_test_split_409_counts_and_verifying_unblocks(
+    client: TestClient, settings: Settings
+) -> None:
     make_dataset(settings, verified_test=False)
     r = client.post("/api/runs", json={"dataset_id": "ds1"})
     assert r.status_code == 409 and r.json()["count"] == 2 and "verified" in r.json()["detail"]

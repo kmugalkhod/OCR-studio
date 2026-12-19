@@ -15,20 +15,6 @@ from app.main import create_app
 
 
 @pytest.fixture(autouse=True)
-def _fresh_sse_exit_event() -> Iterator[None]:
-    """sse-starlette keeps one process-wide exit Event bound to the first event loop that streamed.
-
-    Every TestClient runs its own loop, so without this reset the second SSE test in a session fails with
-    "bound to a different event loop". Production has one loop, so this only matters in tests.
-    """
-    from sse_starlette.sse import AppStatus
-
-    AppStatus.should_exit_event = None
-    yield
-    AppStatus.should_exit_event = None
-
-
-@pytest.fixture(autouse=True)
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "config.yaml"
     shutil.copy(DEFAULT_CONFIG, config)  # relative paths resolve inside tmp_path
