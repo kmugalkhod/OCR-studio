@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCR Studio — design mockup (D-1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   DESIGN TOKENS — lifted 1:1 into frontend/src/index.css (shadcn HSL triplets).
+   Usage: hsl(var(--primary)). Names match shadcn/ui + OCR Studio extensions.
+   ========================================================================== */
+:root, .theme-light {
+  --background: 220 16% 97%;
+  --foreground: 222 24% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 24% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 24% 11%;
+  --muted: 220 14% 94%;
+  --muted-foreground: 220 9% 37%;
+  --secondary: 220 14% 93%;
+  --secondary-foreground: 222 24% 14%;
+  --accent: 228 70% 96%;            /* hover/selected wash */
+  --accent-foreground: 228 64% 34%;
+  --border: 220 13% 87%;
+  --input: 220 11% 76%;
+  --ring: 228 76% 50%;
+  --primary: 228 72% 47%;           /* Cobalt: "your model", primary action */
+  --primary-foreground: 0 0% 100%;
+  --destructive: 0 68% 44%;
+  --destructive-foreground: 0 0% 100%;
+  --success: 152 62% 27%;
+  --success-soft: 150 46% 92%;
+  --warning: 32 88% 30%;
+  --warning-soft: 42 92% 90%;
+  --danger: 0 68% 42%;
+  --danger-soft: 0 82% 96%;
+  --info: 228 64% 40%;
+  --info-soft: 228 70% 95%;
+  --flag: 42 96% 88%;               /* low-confidence field wash */
+  --series-base: 220 10% 52%;
+  --series-claude: 28 82% 50%;
+  --series-trained: 228 72% 50%;
+  --sidebar: 220 16% 95%;
+  --code-bg: 220 18% 97%;
+  --shadow-color: 222 30% 20%;
+}
+.theme-dark {
+  --background: 222 18% 8%;
+  --foreground: 220 16% 93%;
+  --card: 222 16% 11%;
+  --card-foreground: 220 16% 93%;
+  --popover: 222 16% 13%;
+  --popover-foreground: 220 16% 93%;
+  --muted: 222 14% 15%;
+  --muted-foreground: 220 10% 67%;
+  --secondary: 222 13% 17%;
+  --secondary-foreground: 220 16% 90%;
+  --accent: 228 40% 19%;
+  --accent-foreground: 228 90% 84%;
+  --border: 222 12% 21%;
+  --input: 222 10% 32%;
+  --ring: 228 92% 70%;
+  --primary: 228 92% 70%;
+  --primary-foreground: 228 50% 10%;
+  --destructive: 0 80% 66%;
+  --destructive-foreground: 0 50% 8%;
+  --success: 150 52% 62%;
+  --success-soft: 152 38% 14%;
+  --warning: 38 92% 64%;
+  --warning-soft: 36 60% 14%;
+  --danger: 0 86% 72%;
+  --danger-soft: 0 46% 16%;
+  --info: 228 90% 78%;
+  --info-soft: 228 40% 17%;
+  --flag: 40 60% 18%;
+  --series-base: 220 10% 60%;
+  --series-claude: 30 90% 60%;
+  --series-trained: 228 92% 70%;
+  --sidebar: 222 18% 9.5%;
+  --code-bg: 222 18% 9%;
+  --shadow-color: 222 60% 2%;
+}
+:root {
+  --radius: 0.5rem;     /* 8px: inputs, buttons, chips use calc(var(--radius) - 2px) */
+  --radius-lg: 0.75rem; /* cards, dialogs */
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-base: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5rem;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / .06);
+  --shadow-md: 0 4px 12px -2px hsl(var(--shadow-color) / .12), 0 2px 4px -2px hsl(var(--shadow-color) / .08);
+  --shadow-lg: 0 16px 40px -8px hsl(var(--shadow-color) / .28), 0 4px 12px -4px hsl(var(--shadow-color) / .16);
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --dur: 160ms;
+}
+
+/* ===================== mockup chrome (not part of the product) ===================== */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body.mock { font-family: var(--font-sans); background: #e7e9ee; color: #1b1f27; font-size: 14px; }
+.mock-bar { position: sticky; top: 0; z-index: 50; background: #12151b; color: #e9ecf2; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.mock-bar h1 { font-size: 14px; font-weight: 600; margin: 0 8px 0 0; letter-spacing: -0.01em; }
+.mock-bar .grp { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.mock-bar .lbl { font-size: 11px; color: #9aa3b4; margin-right: 4px; }
+.mock-bar button { font: inherit; font-size: 12px; background: #232833; color: #dfe4ee; border: 1px solid #333a48; padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+.mock-bar button[aria-pressed="true"] { background: #e9ecf2; color: #12151b; border-color: #e9ecf2; }
+.mock-bar button:focus-visible { outline: 2px solid #8fa6ff; outline-offset: 2px; }
+.mock-note { max-width: 1440px; margin: 14px auto 0; padding: 0 20px; font-size: 12.5px; color: #4b5262; }
+.stage { padding: 16px 20px 60px; display: grid; gap: 28px; justify-items: center; }
+.frame-wrap { width: 100%; max-width: 1440px; }
+.frame-wrap.mobile { width: 390px; }
+.frame-cap { font-size: 12px; color: #4b5262; margin: 0 0 6px; display: flex; justify-content: space-between; }
+.frame { border-radius: 12px; overflow: hidden; box-shadow: 0 20px 50px -20px rgba(16,20,30,.35), 0 0 0 1px rgba(16,20,30,.12); }
+.frame-wrap.mobile .frame { border-radius: 28px; box-shadow: 0 20px 50px -20px rgba(16,20,30,.4), 0 0 0 8px #15181e, 0 0 0 9px #2b2f38; }
+
+/* ============================ PRODUCT UI ============================ */
+.app { container-type: inline-size; position: relative; font-family: var(--font-sans); font-size: var(--text-base); line-height: 1.5; color: hsl(var(--foreground)); background: hsl(var(--background)); min-height: 780px; display: grid; grid-template-columns: 232px 1fr; grid-template-rows: 52px 1fr; font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased; }
+.app *:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: calc(var(--radius) - 2px); }
+.num, td.n, .tabular { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 0.8125rem; }
+
+/* top bar */
+.topbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 16px 0 14px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 600; letter-spacing: -0.01em; width: 206px; }
+.brand-mark { width: 24px; height: 24px; border-radius: 6px; background: hsl(var(--foreground)); color: hsl(var(--background)); display: grid; place-items: center; }
+.topbar .spacer { flex: 1; }
+.hw { display: inline-flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border: 1px solid hsl(var(--border)); border-radius: 999px; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); background: hsl(var(--background)); }
+.hw b { color: hsl(var(--foreground)); font-weight: 500; }
+.hw .sep { width: 1px; height: 14px; background: hsl(var(--border)); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: hsl(var(--success)); display: inline-block; }
+.dot.busy { background: hsl(var(--primary)); }
+.icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius); border: 1px solid transparent; background: transparent; color: hsl(var(--muted-foreground)); cursor: pointer; }
+.icon-btn:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+
+/* sidebar */
+.sidebar { border-right: 1px solid hsl(var(--border)); background: hsl(var(--sidebar)); padding: 12px 10px; display: flex; flex-direction: column; gap: 2px; }
+.nav-item { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: var(--radius); color: hsl(var(--muted-foreground)); text-decoration: none; font-weight: 500; font-size: var(--text-base); border: 0; background: none; width: 100%; cursor: pointer; font-family: inherit; text-align: left; }
+.nav-item:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.nav-item[aria-current="page"] { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm), 0 0 0 1px hsl(var(--border)); }
+.nav-item[aria-current="page"] svg { color: hsl(var(--primary)); }
+.nav-item .count { margin-left: auto; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.nav-sec { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); padding: 14px 10px 6px; font-weight: 500; }
+.activity { margin-top: auto; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); border-radius: var(--radius); padding: 10px; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); display: grid; gap: 6px; }
+.activity .row { display: flex; justify-content: space-between; gap: 6px; }
+.activity b { color: hsl(var(--foreground)); font-weight: 500; }
+
+/* main */
+.main { padding: 24px 28px 40px; min-width: 0; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.page-head h2 { font-size: var(--text-xl); line-height: 1.2; letter-spacing: -0.02em; margin: 0 0 4px; font-weight: 600; }
+.page-head p { margin: 0; color: hsl(var(--muted-foreground)); max-width: 68ch; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+h3 { font-size: var(--text-md); font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+h4 { font-size: var(--text-base); font-weight: 600; margin: 0; }
+.sub { color: hsl(var(--muted-foreground)); font-size: var(--text-sm); }
+.crumb { font-size: var(--text-sm); color: hsl(var(--muted-foreground)); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
+.crumb a { color: inherit; }
+
+/* button */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 13px; border-radius: var(--radius); font: 500 var(--text-base)/1 var(--font-sans); border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: background var(--dur) var(--ease-out), border-color var(--dur), box-shadow var(--dur); }
+.btn-primary { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); box-shadow: var(--shadow-sm); }
+.btn-primary:hover, .btn-primary.is-hover { background: hsl(var(--primary) / .9); }
+.btn-outline { background: hsl(var(--card)); color: hsl(var(--foreground)); border-color: hsl(var(--input)); }
+.btn-outline:hover, .btn-outline.is-hover { background: hsl(var(--muted)); }
+.btn-ghost { background: transparent; color: hsl(var(--foreground)); }
+.btn-ghost:hover, .btn-ghost.is-hover { background: hsl(var(--muted)); }
+.btn-danger { background: hsl(var(--card)); color: hsl(var(--danger)); border-color: hsl(var(--danger) / .45); }
+.btn-danger:hover { background: hsl(var(--danger-soft)); }
+.btn-sm { height: 28px; padding: 0 10px; font-size: var(--text-sm); }
+.btn[disabled], .btn.is-disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+.btn.is-focus { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.btn .spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.kbd { font: 500 11px/1 var(--font-mono); border: 1px solid hsl(var(--border)); border-bottom-width: 2px; padding: 3px 5px; border-radius: 4px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.btn-primary .kbd { background: hsl(var(--primary-foreground) / .15); border-color: hsl(var(--primary-foreground) / .3); color: inherit; }
+
+/* surfaces */
+.card { background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+.card-pad { padding: 18px 20px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid hsl(var(--border)); flex-wrap: wrap; }
+.grid { display: grid; gap: 16px; }
+.g-ds { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.g-2 { grid-template-columns: 1fr 1fr; }
+.g-side { grid-template-columns: minmax(0, 1fr) 340px; }
+.stack { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.stack > *, .grid > * { min-width: 0; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.between { justify-content: space-between; }
+
+/* form */
+.field { display: grid; gap: 6px; }
+.field label, .label { font-size: var(--text-sm); font-weight: 500; }
+.hint { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
+.input, .select, .textarea { width: 100%; height: 34px; border: 1px solid hsl(var(--input)); background: hsl(var(--card)); color: hsl(var(--foreground)); border-radius: var(--radius); padding: 0 10px; font: 400 var(--text-base) var(--font-sans); }
+.input::placeholder { color: hsl(var(--muted-foreground)); }
+.input:hover, .select:hover { border-color: hsl(var(--foreground) / .35); }
+.input:focus, .select:focus, .textarea:focus, .input.is-focus { outline: none; border-color: hsl(var(--ring)); box-shadow: 0 0 0 3px hsl(var(--ring) / .22); }
+.input.is-error, .textarea.is-error { border-color: hsl(var(--danger)); box-shadow: 0 0 0 3px hsl(var(--danger) / .15); }
+.input[disabled] { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); cursor: not-allowed; }
+.select { appearance: none; padding-right: 30px; background-image: linear-gradient(45deg, transparent 50%, hsl(var(--muted-foreground)) 50%), linear-gradient(135deg, hsl(var(--muted-foreground)) 50%, transparent 50%); background-position: calc(100% - 15px) 15px, calc(100% - 10px) 15px; background-size: 5px 5px; background-repeat: no-repeat; }
+.textarea { height: auto; padding: 10px 12px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; resize: vertical; }
+.err-text { color: hsl(var(--danger)); font-size: var(--text-xs); display: flex; gap: 6px; align-items: flex-start; }
+.ok-text { color: hsl(var(--success)); font-size: var(--text-xs); display: flex; gap: 6px; align-items: center; }
+.switch { width: 34px; height: 20px; border-radius: 999px; background: hsl(var(--input)); position: relative; border: 0; cursor: pointer; flex: none; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--dur) var(--ease-out); }
+.switch[aria-checked="true"] { background: hsl(var(--primary)); }
+.switch[aria-checked="true"]::after { transform: translateX(14px); }
+.seg { display: inline-flex; padding: 3px; background: hsl(var(--muted)); border-radius: var(--radius); gap: 2px; }
+.seg button { height: 28px; padding: 0 11px; border: 0; background: transparent; border-radius: calc(var(--radius) - 2px); font: 500 var(--text-sm) var(--font-sans); color: hsl(var(--muted-foreground)); cursor: pointer; }
+.seg button[aria-selected="true"] { background: hsl(var(--card)); color: hsl(var(--foreground)); box-shadow: var(--shadow-sm); }
+.tabs { display: flex; gap: 18px; border-bottom: 1px solid hsl(var(--border)); }
+.tabs button { background: none; border: 0; padding: 10px 0; font: 500 var(--text-base) var(--font-sans); color: hsl(var(--muted-foreground)); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: hsl(var(--foreground)); border-bottom-color: hsl(var(--foreground)); }
+
+/* chips & badges: always text + color */
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: var(--text-xs); font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
+.chip svg { width: 12px; height: 12px; }
+.chip-neutral { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); border-color: hsl(var(--border)); }
+.chip-success { background: hsl(var(--success-soft)); color: hsl(var(--success)); }
+.chip-warning { background: hsl(var(--warning-soft)); color: hsl(var(--warning)); }
+.chip-danger { background: hsl(var(--danger-soft)); color: hsl(var(--danger)); }
+.chip-info { background: hsl(var(--info-soft)); color: hsl(var(--info)); }
+.chip-outline { background: transparent; color: hsl(var(--foreground)); border-color: hsl(var(--input)); }
+.chip-lock { background: hsl(var(--foreground)); color: hsl(var(--background)); }
+
+/* progress */
+.progress { height: 6px; background: hsl(var(--muted)); border-radius: 999px; overflow: hidden; }
+.progress > i { display: block; height: 100%; background: hsl(var(--primary)); border-radius: inherit; }
+.progress.lg { height: 8px; }
+.progress.paused > i { background: hsl(var(--muted-foreground)); }
+.splitbar { display: flex; height: 6px; border-radius: 999px; overflow: hidden; gap: 2px; }
+.splitbar i { display: block; height: 100%; }
+
+/* skeleton */
+.sk { background: linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--secondary)) 40%, hsl(var(--muted)) 80%); background-size: 200% 100%; animation: sk 1.4s ease-in-out infinite; border-radius: 6px; }
+@keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* tables */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+th { text-align: left; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 9px 14px; border-bottom: 1px solid hsl(var(--border)); white-space: nowrap; font-size: var(--text-xs); }
+td { padding: 10px 14px; border-bottom: 1px solid hsl(var(--border)); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover td { background: hsl(var(--muted) / .55); }
+th.n, td.n { text-align: right; white-space: nowrap; }
+td.mono { white-space: nowrap; }
+td.best { background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); font-weight: 600; }
+tbody tr:hover td.best { background: hsl(var(--accent)); }
+.best-mark { display: inline-block; font-size: 10px; font-weight: 600; margin-left: 5px; padding: 1px 4px; border-radius: 4px; border: 1px solid currentColor; vertical-align: 1px; }
+.delta-up { color: hsl(var(--success)); } .delta-down { color: hsl(var(--danger)); }
+.model-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 7px; vertical-align: 0; }
+
+/* dataset card */
+.ds-card { padding: 18px 18px 16px; display: grid; gap: 14px; transition: box-shadow var(--dur), border-color var(--dur); cursor: pointer; }
+.ds-card:hover, .ds-card.is-hover { border-color: hsl(var(--foreground) / .25); box-shadow: var(--shadow-md); }
+.ds-card .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat-k { font-size: var(--text-xs); color: hsl(var(--muted-foreground)); }
+.stat-v { font-size: var(--text-md); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.legend { display: flex; gap: 12px; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); flex-wrap: wrap; }
+.legend span { display: inline-flex; gap: 5px; align-items: center; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+/* dropzone */
+.dropzone { border: 1.5px dashed hsl(var(--input)); border-radius: var(--radius-lg); padding: 28px 20px; text-align: center; display: grid; gap: 8px; justify-items: center; background: hsl(var(--background)); cursor: pointer; transition: border-color var(--dur), background var(--dur); }
+.dropzone:hover { border-color: hsl(var(--foreground) / .4); }
+.dropzone.is-drag { border-color: hsl(var(--primary)); background: hsl(var(--accent)); border-style: solid; }
+.dropzone.is-focus { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.dropzone .dz-icon { width: 40px; height: 40px; border-radius: 10px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
+.dropzone.is-drag .dz-icon { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .4); }
+
+/* alerts / banners */
+.banner { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 14px 16px; border-radius: var(--radius-lg); border: 1px solid; }
+.banner h4 { margin-bottom: 2px; }
+.banner p, .banner ul { margin: 0; font-size: var(--text-sm); }
+.banner ul { padding-left: 18px; margin-top: 4px; }
+.banner-danger { background: hsl(var(--danger-soft)); border-color: hsl(var(--danger) / .35); color: hsl(var(--foreground)); }
+.banner-danger > svg { color: hsl(var(--danger)); }
+.banner-success { background: hsl(var(--success-soft)); border-color: hsl(var(--success) / .35); }
+.banner-success > svg { color: hsl(var(--success)); }
+.banner-warning { background: hsl(var(--warning-soft)); border-color: hsl(var(--warning) / .35); }
+.banner-warning > svg { color: hsl(var(--warning)); }
+.banner-info { background: hsl(var(--info-soft)); border-color: hsl(var(--info) / .3); }
+.banner-info > svg { color: hsl(var(--info)); }
+
+/* empty / error */
+.empty { padding: 56px 24px; text-align: center; display: grid; justify-items: center; gap: 10px; }
+.empty .art { width: 132px; height: 92px; margin-bottom: 6px; }
+.empty h3 { font-size: var(--text-lg); letter-spacing: -0.02em; }
+.empty p { margin: 0; color: hsl(var(--muted-foreground)); max-width: 52ch; }
+
+/* code */
+.code { background: hsl(var(--code-bg)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 12px 14px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.65; overflow: auto; white-space: pre; margin: 0; color: hsl(var(--foreground)); }
+.j-k { color: hsl(var(--accent-foreground)); } .j-s { color: hsl(var(--success)); } .j-n { color: hsl(var(--warning)); } .j-p { color: hsl(var(--muted-foreground)); } .j-null { color: hsl(var(--muted-foreground)); font-style: italic; }
+.diff-del { background: hsl(var(--danger-soft)); display: block; margin: 0 -14px; padding: 0 14px; }
+.diff-add { background: hsl(var(--success-soft)); display: block; margin: 0 -14px; padding: 0 14px; }
+.diff-tag { display: inline-block; width: 38px; color: hsl(var(--muted-foreground)); user-select: none; }
+
+/* log console */
+.log { background: hsl(222 22% 9%); color: hsl(220 14% 82%); border-radius: var(--radius); padding: 12px 14px; font-family: var(--font-mono); font-size: 12px; line-height: 1.7; height: 180px; white-space: pre-wrap; overflow: auto; border: 1px solid hsl(222 14% 18%); }
+.log .t { color: hsl(220 10% 52%); } .log .w { color: hsl(38 92% 66%); } .log .m { color: hsl(228 92% 78%); }
+
+/* thumbnails */
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.thumb { border: 1px solid hsl(var(--border)); border-radius: var(--radius); background: hsl(var(--muted)); padding: 8px 8px 6px; display: grid; gap: 6px; }
+.thumb svg { width: 100%; height: auto; display: block; border-radius: 3px; box-shadow: var(--shadow-sm); }
+.thumb .cap { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: hsl(var(--muted-foreground)); gap: 4px; }
+.thumb.invalid { border-color: hsl(var(--danger) / .5); }
+
+/* review split */
+.review { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: 520px; }
+.viewer { background: hsl(var(--muted)); border-right: 1px solid hsl(var(--border)); position: relative; display: grid; place-items: center; padding: 24px; overflow: hidden; }
+.viewer .doc { width: 300px; max-width: 80%; box-shadow: var(--shadow-lg); transform: scale(1.06); }
+.viewer-tools { position: absolute; top: 12px; left: 12px; display: flex; gap: 4px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: var(--radius); padding: 3px; box-shadow: var(--shadow-sm); }
+.viewer-tools .icon-btn { width: 28px; height: 28px; }
+.viewer-zoom { position: absolute; bottom: 12px; left: 12px; font-size: var(--text-xs); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); padding: 3px 8px; border-radius: 999px; color: hsl(var(--muted-foreground)); }
+.fform { padding: 18px 20px; display: grid; gap: 6px; align-content: start; }
+.ffield { display: grid; grid-template-columns: 1fr; gap: 5px; align-items: center; padding: 6px 8px; margin: 0 -8px; border-radius: var(--radius); }
+.ffield.flagged { background: hsl(var(--flag)); box-shadow: inset 0 0 0 1px hsl(var(--warning) / .45); }
+.ffield .why { grid-column: 1; font-size: var(--text-xs); color: hsl(var(--warning)); display: flex; gap: 6px; align-items: center; margin-top: -4px; }
+.ffield .label { color: hsl(var(--muted-foreground)); font-weight: 500; font-family: var(--font-mono); font-size: 12px; }
+.keys { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--text-xs); color: hsl(var(--muted-foreground)); padding: 10px 20px; border-top: 1px solid hsl(var(--border)); background: hsl(var(--background)); }
+.keys span { display: inline-flex; gap: 6px; align-items: center; }
+
+/* steps (auto-label) */
+.steps { display: grid; gap: 0; }
+.step { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid hsl(var(--border)); }
+.step:last-child { border-bottom: 0; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; border: 1px solid hsl(var(--input)); color: hsl(var(--muted-foreground)); background: hsl(var(--card)); }
+.step.done .n { background: hsl(var(--success)); border-color: hsl(var(--success)); color: hsl(var(--card)); }
+.step.current .n { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: var(--text-sm); }
+.kv dt { color: hsl(var(--muted-foreground)); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* model picker */
+.mp { display: flex; gap: 8px; flex-wrap: wrap; }
+.mp-opt { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid hsl(var(--input)); border-radius: var(--radius); background: hsl(var(--card)); font-size: var(--text-sm); font-weight: 500; cursor: pointer; color: hsl(var(--foreground)); font-family: inherit; }
+.mp-opt[aria-checked="true"] { border-color: hsl(var(--primary)); background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+.mp-opt[aria-disabled="true"] { opacity: .62; cursor: not-allowed; border-style: dashed; }
+.mp-opt .box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid hsl(var(--input)); display: grid; place-items: center; }
+.mp-opt[aria-checked="true"] .box { background: hsl(var(--primary)); border-color: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
+.result-meta { display: flex; gap: 14px; flex-wrap: wrap; font-size: var(--text-sm); color: hsl(var(--muted-foreground)); align-items: center; }
+.result-meta b { color: hsl(var(--foreground)); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+
+/* chart */
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { font-family: var(--font-sans); font-size: 11px; fill: hsl(var(--muted-foreground)); }
+.chart .grid-l { stroke: hsl(var(--border)); stroke-width: 1; }
+
+/* overlays */
+.scrim { position: absolute; inset: 0; background: hsl(222 30% 6% / .45); z-index: 20; display: grid; place-items: start center; padding: 32px 0 24px; overflow: auto; }
+.dialog { width: min(560px, calc(100% - 24px)); background: hsl(var(--popover)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); }
+.dialog-head { padding: 18px 20px 4px; display: flex; justify-content: space-between; gap: 12px; }
+.dialog-body { padding: 12px 20px 4px; display: grid; gap: 14px; }
+.dialog-foot { padding: 16px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+.toasts { position: absolute; right: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 30; width: 340px; max-width: calc(100% - 32px); }
+.toast { background: hsl(var(--popover)); border: 1px solid hsl(var(--border)); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 12px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: start; font-size: var(--text-sm); animation: toastIn .2s var(--ease-out); }
+.toast b { display: block; font-weight: 600; }
+.toast .sub { font-size: var(--text-xs); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(6px); } }
+.tooltip { position: relative; display: inline-block; }
+.tip { background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: var(--text-xs); padding: 6px 9px; border-radius: 6px; max-width: 260px; box-shadow: var(--shadow-md); line-height: 1.4; }
+
+/* mobile tab bar (hidden on desktop) */
+.tabbar { display: none; }
+
+/* ====================== 390px: container queries ====================== */
+@container (max-width: 700px) {
+  .app-inner { }
+}
+.app { }
+@container (max-width: 700px) {
+  .shell { grid-template-columns: 1fr !important; }
+}
+@media (prefers-reduced-motion: reduce) { .app *, .app *::after { animation: none !important; transition: none !important; } }
+</style>
+<style>
+/* the .app element is the container; its children respond. Grid lives on .shell inside it. */
+.app { display: block; min-height: 0; }
+.shell { display: grid; grid-template-columns: 232px 1fr; grid-template-rows: 52px 1fr; min-height: 780px; }
+@container (max-width: 700px) {
+  .shell { grid-template-rows: 52px 1fr auto; min-height: 800px; }
+  .sidebar { display: none; }
+  .brand { width: auto; }
+  .brand .brand-name { display: none; }
+  .hw .hide-m { display: none; }
+  .main { padding: 18px 16px 24px; }
+  .page-head h2 { font-size: var(--text-lg); }
+  .page-head .actions { width: 100%; }
+  .page-head .actions .btn { flex: 1; }
+  .g-2, .g-side, .cmp { grid-template-columns: minmax(0, 1fr); }
+  .g-ds { grid-template-columns: 1fr; }
+  .review { grid-template-columns: 1fr; }
+  .viewer { border-right: 0; border-bottom: 1px solid hsl(var(--border)); min-height: 300px; }
+  .viewer .doc { width: 200px; }
+  .ffield { grid-template-columns: 1fr; gap: 4px; }
+  .ffield .why { grid-column: 1; margin-top: 0; }
+  .card-head { padding: 12px 14px; }
+  .card-pad { padding: 14px; }
+  td, th { padding: 9px 10px; }
+  .sticky-first td:first-child, .sticky-first th:first-child { position: sticky; left: 0; background: hsl(var(--card)); z-index: 1; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); grid-column: 1 / -1; border-top: 1px solid hsl(var(--border)); background: hsl(var(--card)); padding: 6px 4px 10px; position: sticky; bottom: 0; z-index: 5; }
+  .tabbar button { display: grid; justify-items: center; gap: 2px; font: 500 10.5px var(--font-sans); color: hsl(var(--muted-foreground)); background: none; border: 0; padding: 4px 0; cursor: pointer; }
+  .tabbar button[aria-current="page"] { color: hsl(var(--primary)); }
+  .keys { display: none; }
+  .mobile-keys { display: flex !important; }
+  .toasts { left: 12px; right: 12px; width: auto; bottom: 76px; }
+  .scrim { padding-top: 24px; }
+  .hide-m { display: none !important; }
+  .stack-m { flex-direction: column; align-items: stretch !important; }
+  .tabs { overflow-x: auto; }
+}
+.mobile-keys { display: none !important; }
+@container (max-width: 700px) {
+  [data-eval-setup], [data-ev-row] { grid-template-columns: 1fr !important; }
+  [data-ev-row] { gap: 6px !important; }
+  [data-ev-row] > span:last-child { text-align: left !important; }
+  .chart text { font-size: 15px; }
+}
+</style>
+</head>
+<body class="mock">
+<!--
+THESIS: OCR Studio is a local instrument bench, not a SaaS dashboard: every screen is a measurement of a model on a Mac, and long jobs never leave the frame. It refuses the KPI-tile dashboard and the card-grid of feature tiles.
+OWN-WORLD: graphite neutral scale (cool), one cobalt accent that means "your model / primary action" and nothing else; Inter + JetBrains Mono for data only; hairline 1px borders, 8px radius, flat surfaces with a single soft shadow on overlays; tabular numerals everywhere; status always as text chips.
+STORY: the builder sees what hardware and job are live, picks a dataset, proves a model in the Playground, measures it in Evaluate, trains, and measures again.
+FIRST VIEWPORT: top bar with hardware badge right; sidebar with five sections and a live activity card pinned at its foot; page head with one primary action; content as tables, lanes and charts.
+FORM: grounded direction 7 of 7 (macOS pro-tool / Instruments vernacular inside the pinned shadcn look), seed key fb1856e9.
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, and DESIGN.md
+-->
+<div class="mock-bar" role="toolbar" aria-label="Mockup controls">
+  <h1>OCR Studio · mockup D-1</h1>
+  <div class="grp" id="screenBtns"><span class="lbl">Screen</span></div>
+  <div class="grp" id="stateBtns"><span class="lbl">State</span></div>
+  <div class="grp"><span class="lbl">Theme</span><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
+  <div class="grp"><span class="lbl">Frame</span><button data-frame="both">Both</button><button data-frame="desktop">Desktop</button><button data-frame="mobile">390 mobile</button></div>
+</div>
+<p class="mock-note">All numbers, file names and run ids are synthetic demonstration data. The sidebar inside the frame also switches screens. Deep link: <code>#screen/state/theme</code>, e.g. <code>#evaluate/gates-fail/dark</code>.</p>
+<div class="stage" id="stage"></div>
+
+<script>
+/* ---------------- icons (lucide geometry, 1.75 stroke; developers use lucide-react) ---------------- */
+const P = {
+  db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  tag: '<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  cpu: '<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>',
+  chart: '<path d="M3 3v18h18"/><path d="M7 16v-5M12 16V7M17 16v-8"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  alert: '<path d="m21.7 18-8-14a2 2 0 0 0-3.5 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3z"/><path d="M12 9v4M12 17h.01"/>',
+  circleX: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  circleCheck: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+  pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+  play: '<path d="M6 3l14 9-14 9z"/>',
+  left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>',
+  dl: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  zoomIn: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
+  zoomOut: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>',
+  hand: '<path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.4l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>',
+  pencil: '<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/>',
+  wifiOff: '<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2-1.5M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8a15 15 0 0 0-11.3-3.8M12 20h.01"/>',
+  square: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+  flask: '<path d="M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3"/><path d="M7 15h10"/>',
+  wand: '<path d="m15 4 5 5M3 21l11-11M14 3v2M19 8h2M17 4l1-1M20 7l1-1"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+};
+const I = (n, s = 16, cls = '') => `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
+
+/* ---------------- synthetic receipt artwork (content, not chrome) ---------------- */
+function receipt(seed = 1, w = 120, opts = {}) {
+  const h = Math.round(w * 1.45); let r = seed * 9301 + 49297; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  let lines = ''; let y = 22;
+  lines += `<rect x="${w*0.3}" y="10" width="${w*0.4}" height="5" rx="1" fill="#2a2a2a"/>`;
+  lines += `<rect x="${w*0.22}" y="18" width="${w*0.56}" height="2.4" rx="1" fill="#9a9a9a"/>`;
+  y = 30; const n = 4 + Math.floor(rnd() * 4);
+  for (let i = 0; i < n; i++) { const lw = w * (0.3 + rnd() * 0.28); lines += `<rect x="9" y="${y}" width="${lw}" height="3" rx="1" fill="#555"/><rect x="${w-9-w*0.16}" y="${y}" width="${w*0.16}" height="3" rx="1" fill="#555"/>`; y += 8; }
+  lines += `<line x1="9" x2="${w-9}" y1="${y+2}" y2="${y+2}" stroke="#999" stroke-dasharray="2 2" stroke-width=".8"/>`; y += 9;
+  lines += `<rect x="9" y="${y}" width="${w*0.3}" height="3" rx="1" fill="#777"/><rect x="${w-9-w*0.2}" y="${y}" width="${w*0.2}" height="3" rx="1" fill="#777"/>`; y += 8;
+  lines += `<rect x="9" y="${y}" width="${w*0.22}" height="3" rx="1" fill="#777"/><rect x="${w-9-w*0.16}" y="${y}" width="${w*0.16}" height="3" rx="1" fill="#777"/>`; y += 10;
+  const hl = opts.hl ? `<rect x="${w-12-w*0.28}" y="${y-3}" width="${w*0.28+6}" height="11" rx="2" fill="none" stroke="#d08a00" stroke-width="1.4"/>` : '';
+  lines += `<rect x="9" y="${y}" width="${w*0.28}" height="5" rx="1" fill="#1d1d1d"/><rect x="${w-9-w*0.26}" y="${y}" width="${w*0.26}" height="5" rx="1" fill="#1d1d1d"/>${hl}`; y += 14;
+  for (let i = 0; i < 3; i++) { lines += `<rect x="${w*0.2 + rnd()*6}" y="${y}" width="${w*0.6}" height="2.2" rx="1" fill="#b5b5b5"/>`; y += 6; }
+  const tint = ['#fbfaf6','#f7f6f1','#fcfbf8'][seed % 3];
+  return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Receipt image ${opts.name||''}"><rect width="${w}" height="${h}" fill="${tint}"/>${lines}</svg>`;
+}
+
+/* ---------------- shared bits ---------------- */
+const NAV = [
+  ['datasets','Datasets','db','3'], ['review','Label Review','tag','19'], ['playground','Playground','scan',''], ['train','Train','cpu',''], ['evaluate','Evaluate','chart',''],
+];
+const chip = (kind, text, icon) => `<span class="chip chip-${kind}">${icon ? I(icon, 12) : ''}${text}</span>`;
+const STATUS = {
+  running: () => chip('info', 'Running', 'loader'), queued: () => chip('neutral', 'Queued', 'square'), done: () => chip('success', 'Done', 'check'),
+  failed: () => chip('danger', 'Failed', 'x'), cancelled: () => chip('neutral', 'Cancelled', 'circleX'), paused: () => chip('warning', 'Paused', 'pause'),
+  valid: () => chip('success', 'Valid JSON', 'check'), invalid: () => chip('danger', 'Invalid JSON', 'x'), verified: () => chip('success', 'Verified', 'check'),
+  unverified: () => chip('warning', 'Unverified', 'alert'), locked: () => chip('lock', 'Test · locked', 'lock'),
+};
+function hwBadge(busy) {
+  return `<div class="hw" role="status" aria-label="Hardware: Apple M4, 16 GB unified memory, ${busy ? 'training' : 'idle'}">
+    ${I('cpu', 14)}<b>Apple M4</b><span class="sep hide-m"></span><span class="hide-m"><b>16 GB</b> unified</span><span class="sep"></span>
+    <span class="dot ${busy ? 'busy' : ''}"></span><span>${busy ? 'Training' : 'Idle'}</span></div>`;
+}
+function activityCard(busy) {
+  if (!busy) return `<div class="activity" aria-label="Background jobs"><div class="row"><span>No jobs running</span></div><div>Training, evals and auto-label jobs show here.</div></div>`;
+  return `<div class="activity" aria-label="Background jobs">
+    <div class="row"><b>Training r-0417</b><span class="num">26%</span></div>
+    <div class="progress"><i style="width:26%"></i></div>
+    <div class="row"><span>Epoch 1 of 2</span><span class="num">ETA 38 min</span></div>
+    <div class="row" style="margin-top:4px"><b>Auto-label invoices-q3</b><span class="num">41%</span></div>
+    <div class="progress"><i style="width:41%"></i></div>
+    <div class="row"><span class="num">$2.66 spent</span><span>Running</span></div></div>`;
+}
+function shell(screen, content, overlay = '', busy = true) {
+  const navKey = screen === 'detail' ? 'datasets' : screen === 'components' ? '' : screen;
+  return `<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">${I('scan', 15)}</span><span class="brand-name">OCR Studio</span></div>
+    <div class="spacer"></div>
+    ${hwBadge(busy)}
+    <button class="icon-btn" data-toggle-theme aria-label="Switch to ${S.theme === 'dark' ? 'light' : 'dark'} theme">${I(S.theme === 'dark' ? 'sun' : 'moon', 17)}</button>
+  </header>
+  <nav class="sidebar" aria-label="Sections">
+    ${NAV.map(([k, l, ic, c]) => `<button class="nav-item" data-nav="${k}" ${k === navKey ? 'aria-current="page"' : ''}>${I(ic, 17)}${l}${c ? `<span class="count" aria-label="${c} items">${c}</span>` : ''}</button>`).join('')}
+    <div class="nav-sec">Design system</div>
+    <button class="nav-item" data-nav="components" ${screen === 'components' ? 'aria-current="page"' : ''}>${I('square', 17)}Components</button>
+    ${activityCard(busy)}
+  </nav>
+  <main class="main" id="main-${screen}">${content}</main>
+  <nav class="tabbar" aria-label="Sections">${NAV.map(([k, l, ic]) => `<button data-nav="${k}" ${k === navKey ? 'aria-current="page"' : ''}>${I(ic, 20)}<span>${l.replace('Label ', '')}</span></button>`).join('')}</nav>
+  </div>${overlay}`;
+}
+const head = (title, desc, actions = '', crumb = '') => `<div class="page-head"><div>${crumb}<h2>${title}</h2><p>${desc}</p></div><div class="actions">${actions}</div></div>`;
+const emptyArt = (icon) => `<svg class="art" viewBox="0 0 132 92" aria-hidden="true"><rect x="22" y="10" width="52" height="72" rx="4" fill="hsl(var(--card))" stroke="hsl(var(--border))"/><rect x="58" y="16" width="52" height="70" rx="4" fill="hsl(var(--card))" stroke="hsl(var(--input))"/><rect x="66" y="28" width="30" height="4" rx="2" fill="hsl(var(--muted))"/><rect x="66" y="38" width="36" height="3" rx="1.5" fill="hsl(var(--muted))"/><rect x="66" y="46" width="24" height="3" rx="1.5" fill="hsl(var(--muted))"/><rect x="66" y="62" width="36" height="5" rx="2" fill="hsl(var(--primary) / .25)"/></svg>`;
+const errorBlock = (title, body, retry = 'Retry') => `<div class="card"><div class="empty" role="alert"><div class="dz-icon" style="width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:hsl(var(--danger-soft));color:hsl(var(--danger))">${I('wifiOff', 20)}</div><h3>${title}</h3><p>${body}</p><div class="row" style="justify-content:center"><button class="btn btn-primary">${I('refresh', 15)}${retry}</button><button class="btn btn-ghost">Copy error details</button></div></div></div>`;
+const toast = (kind, title, sub, action = '') => `<div class="toasts" aria-live="polite"><div class="toast" role="status"><span style="color:hsl(var(--${kind}))">${I(kind === 'success' ? 'circleCheck' : kind === 'danger' ? 'circleX' : 'info', 18)}</span><div><b>${title}</b><span class="sub">${sub}</span></div>${action || `<button class="icon-btn" style="width:24px;height:24px" aria-label="Dismiss">${I('x', 14)}</button>`}</div></div>`;
+function jsonHtml(obj, ind = 0) {
+  const pad = '  '.repeat(ind);
+  if (obj === null) return '<span class="j-null">null</span>';
+  if (typeof obj === 'number') return `<span class="j-n">${obj}</span>`;
+  if (typeof obj === 'string') return `<span class="j-s">"${obj}"</span>`;
+  if (Array.isArray(obj)) return `<span class="j-p">[</span>\n${obj.map(v => pad + '  ' + jsonHtml(v, ind + 1)).join('<span class="j-p">,</span>\n')}\n${pad}<span class="j-p">]</span>`;
+  return `<span class="j-p">{</span>\n${Object.entries(obj).map(([k, v]) => `${pad}  <span class="j-k">"${k}"</span><span class="j-p">:</span> ${jsonHtml(v, ind + 1)}`).join('<span class="j-p">,</span>\n')}\n${pad}<span class="j-p">}</span>`;
+}
+const CORD_JSON = { menu: [{ name: 'ICE AMERICANO', count: 2, price: 42000 }, { name: 'CHOCO CROISSANT', count: 1, price: 18500 }, { name: 'MINERAL WATER', count: 1, price: 8000 }], subtotal: 68500, tax: 6850, total: 75350 };
+
+/* ======================================================================
+   DATASETS
+   ====================================================================== */
+function dsCard(d) {
+  const tot = d.split.reduce((a, b) => a + b, 0);
+  return `<article class="card ds-card ${d.hover ? 'is-hover' : ''}" tabindex="0" aria-label="Dataset ${d.name}">
+    <div class="row between" style="align-items:flex-start"><div><h3>${d.name}</h3><div class="sub">${d.desc}</div></div>${d.badge}</div>
+    <div class="stats"><div><div class="stat-k">Docs</div><div class="stat-v">${d.docs}</div></div><div><div class="stat-k">Fields</div><div class="stat-v">${d.fields}</div></div><div><div class="stat-k">Invalid</div><div class="stat-v" style="${d.invalid !== '0' ? 'color:hsl(var(--danger))' : ''}">${d.invalid}</div></div></div>
+    <div style="display:grid;gap:6px"><div class="splitbar" role="img" aria-label="Splits: train ${d.split[0]}, validation ${d.split[1]}, test ${d.split[2]}"><i style="width:${d.split[0]/tot*100}%;background:hsl(var(--series-base) / .55)"></i><i style="width:${d.split[1]/tot*100}%;background:hsl(var(--series-claude))"></i><i style="width:${d.split[2]/tot*100}%;background:hsl(var(--foreground))"></i></div>
+    <div class="legend"><span><i style="background:hsl(var(--series-base) / .55)"></i>Train ${d.split[0]}</span><span><i style="background:hsl(var(--series-claude))"></i>Val ${d.split[1]}</span><span><i style="background:hsl(var(--foreground))"></i>Test ${d.split[2]} ${I('lock', 11)}</span></div></div>
+    <div class="row between" style="font-size:var(--text-sm)"><span class="sub">Test split verified</span><span class="num" style="font-weight:600">${d.verified}</span></div>
+    <div class="progress"><i style="width:${d.verifiedPct}%;${d.verifiedPct === 100 ? 'background:hsl(var(--success))' : ''}"></i></div>
+  </article>`;
+}
+const DATASETS = [
+  { name: 'cord', desc: 'CORD-v2 receipts · imported from dataset/cord-v2', docs: '1,000', fields: '6', invalid: '0', split: [800, 100, 100], verified: '100 / 100', verifiedPct: 100, badge: chip('success', 'Labelled', 'check'), hover: true },
+  { name: 'invoices-q3', desc: 'Images only · auto-labelling with Claude', docs: '420', fields: '9', invalid: '0', split: [333, 37, 50], verified: '31 / 50 · 62%', verifiedPct: 62, badge: chip('info', 'Auto-labelling 41%', 'loader') },
+  { name: 'clinic-forms', desc: 'Zip upload · 2 PDFs became 9 pages', docs: '236', fields: '7', invalid: '3', split: [189, 24, 23], verified: '23 / 23', verifiedPct: 100, badge: chip('warning', '3 invalid rows', 'alert') },
+];
+const dsActions = `<button class="btn btn-outline">${I('db', 15)}Load CORD sample</button><button class="btn btn-primary">${I('upload', 15)}Upload zip</button>`;
+const dsHead = () => head('Datasets', 'Document sets with their schema, splits and validation report. The test split is locked at creation and never used for training.', dsActions);
+
+function uploadDialog(mode) {
+  const dz = mode === 'drag' ? `<div class="dropzone is-drag" role="button" tabindex="0" aria-label="Drop zone: release to upload clinic-forms.zip"><span class="dz-icon">${I('upload', 20)}</span><b>Release to upload clinic-forms.zip</b><span class="hint">38.2 MB</span></div>`
+    : mode === 'uploading' ? `<div class="card" style="padding:14px;display:grid;gap:8px"><div class="row between"><span class="row">${I('file', 16)}<b>clinic-forms.zip</b><span class="sub">38.2 MB</span></span><span class="sub num">Validating 141 of 236 rows</span></div><div class="progress"><i style="width:60%"></i></div></div>`
+    : mode === 'error' ? `<div class="dropzone" role="button" tabindex="0" aria-describedby="dz-err" style="border-color:hsl(var(--danger))"><span class="dz-icon" style="color:hsl(var(--danger))">${I('alert', 20)}</span><b>scans-dec.zip was not imported</b><span class="hint">Drop another zip or click to choose a file</span></div>
+       <div class="banner banner-danger" id="dz-err" role="alert">${I('circleX', 18)}<div><h4>No images/ folder in this zip</h4><p>Expected layout: <span class="mono">images/</span> with PNG, JPG or PDF files, and optionally <span class="mono">labels.jsonl</span> at the top level. Found: <span class="mono">scans-dec/IMG_0001.HEIC</span> and 41 more.</p></div><span></span></div>`
+    : `<div class="dropzone is-focus" role="button" tabindex="0" aria-label="Choose a zip file or drag one here"><span class="dz-icon">${I('upload', 20)}</span><b>Drag a .zip here, or press Enter to choose</b><span class="hint">images/ (PNG, JPG, PDF) + optional labels.jsonl · up to 2 GB · PDF pages become one row each</span></div>`;
+  const schemaInvalid = mode === 'schema-invalid';
+  const schema = schemaInvalid
+    ? `{\n  "patient": "text",\n  "visit_date": "date",\n  "items": [{ "code": "text", "fee": "number" }],\n  "total": "money"\n}`
+    : `{\n  "patient": "text",\n  "visit_date": "date",\n  "items": [{ "code": "text", "fee": "number" }],\n  "total": "number"\n}`;
+  return `<div class="scrim"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="up-t">
+    <div class="dialog-head"><div><h3 id="up-t">Upload a dataset</h3><div class="sub">Rows without a split are divided 80 / 10 / 10 with seed 42. A zip without labels.jsonl becomes an images-only set for auto-labelling.</div></div><button class="icon-btn" aria-label="Close">${I('x', 16)}</button></div>
+    <div class="dialog-body">
+      <div class="field"><label for="dsn">Name</label><input id="dsn" class="input" value="clinic-forms"></div>
+      ${dz}
+      <div class="field"><div class="row between"><label for="sch">Output schema <span class="sub">(optional)</span></label><span class="hint">Types: text, number, date · lists of objects become list items</span></div>
+        <textarea id="sch" class="textarea ${schemaInvalid ? 'is-error' : ''}" rows="6" ${schemaInvalid ? 'aria-invalid="true" aria-describedby="sch-e"' : 'aria-describedby="sch-ok"'}>${schema}</textarea>
+        ${schemaInvalid ? `<div class="err-text" id="sch-e" role="alert">${I('alert', 14)}<span>Line 5: unknown type <span class="mono">"money"</span> for <span class="mono">total</span>. Use text, number or date.</span></div>` : `<div class="ok-text" id="sch-ok">${I('check', 14)}Valid schema · 5 fields (2 list items)</div>`}
+      </div>
+    </div>
+    <div class="dialog-foot"><button class="btn btn-ghost">Cancel</button><button class="btn btn-primary" ${schemaInvalid || mode === 'error' || mode === 'uploading' ? 'disabled' : ''}>${mode === 'uploading' ? I('loader', 15, 'spin') + 'Importing…' : 'Import dataset'}</button></div>
+  </div></div>`;
+}
+function reportPanel() {
+  return `<div class="card" style="margin-bottom:16px" role="region" aria-label="Import report">
+    <div class="card-head"><div class="row">${I('circleCheck', 18)}<div><h3>clinic-forms imported with 3 invalid rows</h3><div class="sub">236 rows saved. Invalid rows are kept and flagged, and excluded from training and evaluation.</div></div></div><div class="row"><button class="btn btn-outline btn-sm">Open dataset</button><button class="btn btn-ghost btn-sm" aria-label="Dismiss report">${I('x', 14)}</button></div></div>
+    <div class="table-wrap"><table><thead><tr><th class="n">Row</th><th>Image</th><th>Reason</th><th>Split</th></tr></thead><tbody>
+      <tr><td class="n num">17</td><td class="mono">images/intake_017.png</td><td>Image not found in zip</td><td>train</td></tr>
+      <tr><td class="n num">88</td><td class="mono">images/intake_088.png</td><td>Field <span class="mono">visit_date</span>: "31/02/2026" is not a valid date</td><td>train</td></tr>
+      <tr><td class="n num">140</td><td class="mono">images/referral_p2.png</td><td>Field <span class="mono">total</span>: expected number, got "twelve"</td><td>val</td></tr>
+    </tbody></table></div></div>`;
+}
+function datasets(v) {
+  if (v === 'empty') return shell('datasets', dsHead() + `<div class="card"><div class="empty">${emptyArt()}<h3>No datasets yet</h3><p>Start with the CORD-v2 receipts already on this Mac (800 train, 100 validation, 100 test), or upload a zip of your own documents.</p><div class="row" style="justify-content:center;margin-top:6px"><button class="btn btn-primary">${I('db', 15)}Load CORD sample</button><button class="btn btn-outline">${I('upload', 15)}Upload zip</button></div><p class="hint" style="margin-top:8px">Reads dataset/cord-v2/data/*.parquet · downloads from Hugging Face only if that folder is missing</p></div></div>`, '', false);
+  if (v === 'loading') return shell('datasets', dsHead() + `<div class="grid g-ds" aria-busy="true" aria-label="Loading datasets">${[1, 2, 3].map(() => `<div class="card ds-card"><div class="sk" style="height:18px;width:50%"></div><div class="sk" style="height:12px;width:80%"></div><div class="stats"><div class="sk" style="height:34px"></div><div class="sk" style="height:34px"></div><div class="sk" style="height:34px"></div></div><div class="sk" style="height:6px"></div><div class="sk" style="height:12px;width:60%"></div></div>`).join('')}</div>`);
+  if (v === 'error') return shell('datasets', dsHead() + errorBlock('Could not load datasets', 'The OCR Studio server did not answer at 127.0.0.1:8000. Check that python run.py is still running in your terminal, then retry.'));
+  if (v === 'cord-loading') return shell('datasets', dsHead() + `<div class="grid g-ds">${`<div class="card ds-card" aria-busy="true"><div class="row between"><h3>cord</h3>${chip('info', 'Importing', 'loader')}</div><div class="sub">Reading dataset/cord-v2/data · 3 parquet files</div><div class="progress"><i style="width:58%"></i></div><div class="row between sub"><span class="num">580 of 1,000 rows</span><span>Flattening menu items</span></div></div>`}${dsCard(DATASETS[1])}${dsCard(DATASETS[2])}</div>`);
+  if (v === 'upload-report') return shell('datasets', dsHead() + reportPanel() + `<div class="grid g-ds">${DATASETS.map(dsCard).join('')}</div>`, toast('success', 'Dataset imported', 'clinic-forms · 236 rows · 3 invalid'));
+  if (v.startsWith('upload')) return shell('datasets', dsHead() + `<div class="grid g-ds">${DATASETS.map(dsCard).join('')}</div>`, uploadDialog(v.replace('upload-', '').replace('upload', 'idle')));
+  if (v === 'schema-invalid') return shell('datasets', dsHead() + `<div class="grid g-ds">${DATASETS.map(dsCard).join('')}</div>`, uploadDialog('schema-invalid'));
+  return shell('datasets', dsHead() + `<div class="grid g-ds">${DATASETS.map(dsCard).join('')}</div>`, toast('success', 'CORD sample loaded', 'cord · 800 train / 100 val / 100 test'));
+}
+
+/* ---------------- dataset detail ---------------- */
+function detail(v) {
+  const crumb = `<div class="crumb"><a href="#datasets">Datasets</a>${I('right', 12)}<span>cord</span></div>`;
+  const actions = `<button class="btn btn-outline">${I('pencil', 15)}Edit schema</button><button class="btn btn-danger">Delete</button>`;
+  const h = head('cord', 'CORD-v2 receipts · imported 19 Dec 2026, 14:02 · hash 9f3c…a71e · seed 42', actions, crumb);
+  if (v === 'loading') return shell('detail', h + `<div class="grid g-side"><div class="card card-pad"><div class="thumbs">${Array(12).fill('<div class="sk" style="aspect-ratio:.72"></div>').join('')}</div></div><div class="stack"><div class="sk" style="height:160px;border-radius:12px"></div><div class="sk" style="height:220px;border-radius:12px"></div></div></div>`);
+  if (v === 'error') return shell('detail', h + errorBlock('Could not load cord', 'GET /api/datasets/ds_01 returned 500: registry.db is locked by another process. Close other OCR Studio windows and retry.'));
+  const thumbs = Array.from({ length: 12 }, (_, i) => { const id = String(i + 1).padStart(4, '0'); return `<figure class="thumb" style="margin:0">${receipt(i + 3, 120, { name: `train/${id}.png` })}<figcaption class="cap"><span class="mono" style="font-size:10.5px">${id}.png</span>${i === 4 ? chip('neutral', 'test') : ''}</figcaption></figure>`; }).join('');
+  const schemaPanel = v === 'schema-edit'
+    ? `<div class="card"><div class="card-head"><h3>Schema</h3><span class="chip chip-danger">${I('x', 12)}1 error</span></div><div class="card-pad" style="display:grid;gap:8px"><label class="label" for="sch2">Template (JSON)</label><textarea id="sch2" class="textarea is-error" rows="9" aria-invalid="true" aria-describedby="sch2e">{\n  "menu": [{ "name": "text", "count": "number", "price": "number" }],\n  "subtotal": "number",\n  "tax": "number",\n  "total": "number",\n}</textarea><div class="err-text" id="sch2e" role="alert">${I('alert', 14)}<span>Line 6: trailing comma before <span class="mono">}</span>. Remove it to save.</span></div><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost btn-sm">Discard</button><button class="btn btn-primary btn-sm" disabled>Save and re-validate 1,000 rows</button></div></div></div>`
+    : `<div class="card"><div class="card-head"><h3>Schema</h3>${chip('success', 'Valid', 'check')}</div><div class="card-pad"><pre class="code" style="font-size:12px">${jsonHtml({ menu: [{ name: 'text', count: 'number', price: 'number' }], subtotal: 'number', tax: 'number', total: 'number' })}</pre></div></div>`;
+  return shell('detail', h + `<div class="grid g-side">
+    <div class="stack">
+      <div class="card"><div class="card-head"><div class="seg" role="tablist" aria-label="Split"><button role="tab" aria-selected="true">Train 800</button><button role="tab">Val 100</button><button role="tab">Test 100</button></div><div class="row"><select class="select" style="width:150px" aria-label="Filter rows"><option>All rows</option><option>Invalid only</option><option>Unverified</option></select></div></div><div class="card-pad"><div class="thumbs">${thumbs}</div><div class="row between" style="margin-top:14px"><span class="sub num">Showing 1–12 of 800</span><div class="row"><button class="btn btn-outline btn-sm" disabled>${I('left', 14)}Previous</button><button class="btn btn-outline btn-sm">Next${I('right', 14)}</button></div></div></div></div>
+      <div class="card"><div class="card-head"><h3>Validation report</h3><span class="sub">0 invalid of 1,000</span></div><div class="table-wrap"><table><thead><tr><th>Split</th><th class="n">Rows</th><th class="n">Valid</th><th class="n">Invalid</th><th class="n">Verified</th><th>Status</th></tr></thead><tbody>
+        <tr><td>Train</td><td class="n">800</td><td class="n">800</td><td class="n">0</td><td class="n">800</td><td>${chip('success', 'Ready', 'check')}</td></tr>
+        <tr><td>Validation</td><td class="n">100</td><td class="n">100</td><td class="n">0</td><td class="n">100</td><td>${chip('success', 'Ready', 'check')}</td></tr>
+        <tr><td>Test</td><td class="n">100</td><td class="n">100</td><td class="n">0</td><td class="n">100</td><td>${STATUS.locked()}</td></tr>
+      </tbody></table></div></div>
+    </div>
+    <div class="stack">
+      <div class="card card-pad" style="display:grid;gap:12px"><h3>Splits</h3>
+        <dl class="kv"><dt>Train</dt><dd>800</dd><dt>Validation</dt><dd>100</dd><dt>Test (locked)</dt><dd>100</dd><dt>Leaf fields</dt><dd>6</dd><dt>Source</dt><dd>Imported labels</dd></dl>
+        <div class="banner banner-info" style="padding:10px 12px">${I('lock', 16)}<p>The test split was fixed at import. No action can move rows into or out of it.</p><span></span></div></div>
+      ${schemaPanel}
+    </div></div>`);
+}
+
+/* ======================================================================
+   LABEL REVIEW
+   ====================================================================== */
+const reviewPicker = `<div class="row"><select class="select" style="width:170px" aria-label="Dataset"><option>invoices-q3</option><option>cord</option><option>clinic-forms</option></select><div class="seg" role="tablist" aria-label="Split"><button role="tab" aria-selected="true">Test 62%</button><button role="tab">Val 0%</button><button role="tab">Train 4%</button></div></div>`;
+const rHead = () => head('Label Review', 'Auto-label images with Claude, then verify every test row by hand. Low-confidence rows come first.', reviewPicker);
+function autolabelPanel(stage) {
+  const s1 = `<div class="step done"><span class="n">${I('check', 13)}</span><div><div class="row between"><h4>Schema</h4><button class="btn btn-ghost btn-sm">Edit</button></div><div class="sub">Suggested from 5 sample images, edited and saved · 9 fields</div></div></div>`;
+  const est = `<dl class="kv" style="margin-top:8px"><dt>Docs to label</dt><dd>412</dd><dt>Input tokens (×2 passes)</dt><dd>1.24 M</dd><dt>Output tokens (×2 passes)</dt><dd>186 k</dd><dt>Estimated time</dt><dd>~18 min</dd><dt style="color:hsl(var(--foreground));font-weight:600">Estimated cost</dt><dd style="font-size:var(--text-md)">$6.51</dd></dl>`;
+  if (stage === 'estimate') return `<div class="card"><div class="card-head"><h3>Auto-label with Claude</h3><span class="sub">412 rows need labels</span></div><div class="card-pad steps">${s1}
+    <div class="step current"><span class="n">2</span><div><h4>Estimate and confirm</h4><div class="sub">Each row is labelled twice (temperature 0 and 0.7). Fields that disagree are flagged for review.</div>${est}
+    <div class="banner banner-warning" style="margin-top:12px;padding:10px 12px">${I('shield', 16)}<p>412 images will be sent to Claude through your LiteLLM proxy. Nothing else leaves this Mac.</p><span></span></div>
+    <div class="row" style="margin-top:12px"><button class="btn btn-primary">Start auto-label · $6.51</button><button class="btn btn-ghost">Cancel</button></div></div></div>
+    <div class="step"><span class="n">3</span><div><h4>Label</h4><div class="sub">Progress and cost stream here. You can pause and resume at any time.</div></div></div></div></div>`;
+  const paused = stage === 'paused';
+  return `<div class="card"><div class="card-head"><h3>Auto-label with Claude</h3>${paused ? STATUS.paused() : STATUS.running()}</div><div class="card-pad steps">${s1}
+    <div class="step done"><span class="n">${I('check', 13)}</span><div><h4>Estimate confirmed</h4><div class="sub">412 docs · estimated $6.51 · ~18 min</div></div></div>
+    <div class="step current"><span class="n">3</span><div style="display:grid;gap:8px"><div class="row between"><h4>${paused ? 'Paused at 168 of 412' : 'Labelling 168 of 412'}</h4><span class="num" style="font-weight:600">41%</span></div>
+      <div class="progress lg ${paused ? 'paused' : ''}" role="progressbar" aria-valuenow="41" aria-valuemin="0" aria-valuemax="100" aria-label="Auto-label progress"><i style="width:41%"></i></div>
+      <dl class="kv"><dt>Cost so far</dt><dd>$2.66 of ~$6.51</dd><dt>Flagged rows</dt><dd>19</dd><dt>Skipped after 3 failures</dt><dd>1</dd><dt>Concurrency</dt><dd>4</dd><dt>Time left</dt><dd>${paused ? '—' : '~11 min'}</dd></dl>
+      <div class="row">${paused ? `<button class="btn btn-primary btn-sm">${I('play', 13)}Resume</button>` : `<button class="btn btn-outline btn-sm">${I('pause', 13)}Pause</button>`}<button class="btn btn-danger btn-sm">Cancel job</button></div>
+      <div class="hint">Finished rows are never relabelled. Resuming continues from row 169.</div></div></div></div></div>`;
+}
+function reviewer() {
+  const f = (k, val, flag) => `<div class="ffield ${flag ? 'flagged' : ''}"><label class="label" for="f-${k}">${k}</label><input id="f-${k}" class="input" value="${val}" ${flag ? `aria-describedby="w-${k}"` : ''}>${flag ? `<div class="why" id="w-${k}">${I('alert', 13)}<span>${flag}</span></div>` : ''}</div>`;
+  return `<div class="card" style="overflow:hidden">
+    <div class="card-head"><div class="row"><span class="mono">invoice_0193.png</span>${STATUS.locked()}${chip('warning', '2 flagged fields', 'alert')}${chip('neutral', 'Claude · unverified')}</div><div class="row"><span class="sub num">Row 32 of 50 · 19 left</span><button class="icon-btn" aria-label="Previous row (Left arrow)">${I('left', 16)}</button><button class="icon-btn" aria-label="Next row (Right arrow)">${I('right', 16)}</button></div></div>
+    <div class="review">
+      <div class="viewer" aria-label="Document image, zoom 110%. Drag to pan."><div class="viewer-tools" role="toolbar" aria-label="Image tools"><button class="icon-btn" aria-label="Zoom in">${I('zoomIn', 15)}</button><button class="icon-btn" aria-label="Zoom out">${I('zoomOut', 15)}</button><button class="icon-btn" aria-label="Pan" aria-pressed="true">${I('hand', 15)}</button></div><div class="doc">${receipt(7, 200, { hl: true, name: 'invoice_0193.png' })}</div><span class="viewer-zoom num">110%</span></div>
+      <form class="fform" aria-label="Fields for invoice_0193.png" onsubmit="return false">
+        ${f('vendor', 'Halvorsen Dental Supply')}
+        ${f('invoice_number', 'HDS-22817')}
+        ${f('date', '2026-11-04', 'Pass 1: 2026-11-04 · Pass 2: 2026-04-11')}
+        ${f('subtotal', '1,170.00')}
+        ${f('tax', '114.00')}
+        ${f('total', '1,284.00', 'Pass 1: 1,284.00 · Pass 2: 1,248.00')}
+        <div class="row" style="margin-top:6px"><button class="btn btn-primary">${I('check', 15)}Accept<span class="kbd">Enter</span></button><button class="btn btn-outline">${I('pencil', 14)}Edit<span class="kbd">E</span></button><button class="btn btn-ghost">Skip<span class="kbd">→</span></button></div>
+        <div class="row mobile-keys"><button class="btn btn-outline btn-sm">${I('left', 14)}Prev</button><button class="btn btn-outline btn-sm">Next${I('right', 14)}</button></div>
+      </form>
+    </div>
+    <div class="keys" aria-label="Keyboard shortcuts"><span><span class="kbd">Enter</span>Accept and next</span><span><span class="kbd">E</span>Edit fields</span><span><span class="kbd">←</span><span class="kbd">→</span>Previous / next</span><span><span class="kbd">Esc</span>Leave edit</span><span style="margin-left:auto">Editing sets source to human</span></div>
+  </div>`;
+}
+function verifiedStrip() {
+  const sp = (n, p, c) => `<div style="display:grid;gap:6px"><div class="row between"><span class="sub">${n}</span><span class="num" style="font-weight:600">${p}%</span></div><div class="progress"><i style="width:${p}%;${p === 100 ? 'background:hsl(var(--success))' : ''}"></i></div><span class="hint num">${c}</span></div>`;
+  return `<div class="card card-pad" style="display:grid;gap:14px"><div class="row between"><h3>Verified</h3><span class="sub">Training unlocks at 100% test</span></div>${sp('Test · locked', 62, '31 of 50')}${sp('Validation', 0, '0 of 37')}${sp('Train', 4, '14 of 333')}</div>`;
+}
+function review(v) {
+  if (v === 'empty') return shell('review', rHead() + `<div class="card"><div class="empty">${emptyArt()}<h3>Nothing left to review in Test</h3><p>All 50 test rows of invoices-q3 are verified. Training and evaluation are now unlocked for this dataset.</p><div class="row" style="justify-content:center"><button class="btn btn-primary">${I('cpu', 15)}Go to Train</button><button class="btn btn-outline">Review Validation</button></div></div></div>`);
+  if (v === 'no-labels') return shell('review', rHead() + `<div class="grid g-side"><div class="card"><div class="empty">${emptyArt()}<h3>invoices-q3 has no labels yet</h3><p>420 images, no labels.jsonl. Suggest a schema from 5 sample images, then auto-label with Claude and review what it was unsure about.</p></div></div>
+    <div class="card"><div class="card-head"><h3>Auto-label with Claude</h3><span class="sub">Step 1 of 3</span></div><div class="card-pad steps"><div class="step current"><span class="n">1</span><div style="display:grid;gap:10px"><h4>Schema</h4><div class="sub">Claude looks at 5 sample images and proposes a JSON template you can edit.</div><button class="btn btn-primary">${I('wand', 15)}Suggest schema</button></div></div><div class="step"><span class="n">2</span><div><h4>Estimate and confirm</h4></div></div><div class="step"><span class="n">3</span><div><h4>Label</h4></div></div></div></div></div>`, '', false);
+  if (v === 'loading') return shell('review', rHead() + `<div class="grid g-side"><div class="card" aria-busy="true"><div class="review"><div class="viewer"><div class="sk" style="width:220px;height:300px"></div></div><div class="fform">${Array(6).fill('<div class="sk" style="height:34px"></div>').join('')}</div></div></div><div class="stack"><div class="sk" style="height:180px;border-radius:12px"></div><div class="sk" style="height:300px;border-radius:12px"></div></div></div>`);
+  if (v === 'error') return shell('review', rHead() + `<div class="banner banner-danger" role="alert" style="margin-bottom:16px">${I('circleX', 18)}<div><h4>Auto-label stopped: the LiteLLM proxy rejected the API key</h4><p>401 from ${'http://localhost:4000'}. Fix LLM_API_KEY in .env and resume. 168 finished rows are kept and will not be relabelled.</p></div><button class="btn btn-outline btn-sm">${I('play', 13)}Resume</button></div>` + `<div class="grid g-side">${reviewer()}<div class="stack">${verifiedStrip()}${autolabelPanel('paused')}</div></div>`);
+  if (v === 'estimate') return shell('review', rHead() + `<div class="grid g-side">${reviewer()}<div class="stack">${verifiedStrip()}${autolabelPanel('estimate')}</div></div>`);
+  if (v === 'paused') return shell('review', rHead() + `<div class="grid g-side">${reviewer()}<div class="stack">${verifiedStrip()}${autolabelPanel('paused')}</div></div>`, toast('info', 'Auto-label paused', '168 of 412 rows done · $2.66 spent', `<button class="btn btn-ghost btn-sm">Resume</button>`));
+  if (v === 'accepted') return shell('review', rHead() + `<div class="grid g-side">${reviewer()}<div class="stack">${verifiedStrip().replace('62%', '64%').replace('width:62%', 'width:64%').replace('31 of 50', '32 of 50')}${autolabelPanel('running')}</div></div>`, toast('success', 'invoice_0192.png verified', 'Test split now 64% verified'));
+  return shell('review', rHead() + `<div class="grid g-side">${reviewer()}<div class="stack">${verifiedStrip()}${autolabelPanel('running')}</div></div>`);
+}
+
+/* ======================================================================
+   PLAYGROUND
+   ====================================================================== */
+function modelPicker(compare, claudeOff) {
+  const o = (id, label, on, dis, kind) => `<button class="mp-opt" role="${compare ? 'checkbox' : 'radio'}" aria-checked="${on}" ${dis ? `aria-disabled="true" title="${dis}"` : ''}><span class="${compare ? 'box' : 'box'}" style="${compare ? '' : 'border-radius:50%'}">${on ? I('check', 10) : ''}</span><span class="model-dot" style="background:hsl(var(--series-${kind}));margin:0"></span>${label}</button>`;
+  return `<div class="row between" style="align-items:flex-start"><div style="display:grid;gap:8px"><span class="label" id="mp-l">${compare ? 'Models (up to 3)' : 'Model'}</span><div class="mp" role="${compare ? 'group' : 'radiogroup'}" aria-labelledby="mp-l">
+    ${o('base', 'qwen2-vl-2b-4bit · base', true, '', 'base')}${o('claude', 'Claude baseline', compare && !claudeOff, claudeOff ? 'Set LLM_BASE_URL and LLM_API_KEY in .env to enable' : '', 'claude')}${o('run', 'run:r-0416', compare, '', 'trained')}</div></div>
+    <div class="row" style="gap:10px"><label for="cmp-sw" class="label">Compare</label><button id="cmp-sw" class="switch" role="switch" aria-checked="${compare}"></button></div></div>`;
+}
+const pgHead = () => head('Playground', 'Drop a receipt, invoice or form and get schema-validated JSON. Schema: cord (6 fields).', `<select class="select" style="width:180px" aria-label="Schema from dataset"><option>Schema: cord</option><option>Schema: clinic-forms</option></select>`);
+function pgSource(file, compact) {
+  if (!file) return `<div class="dropzone" style="min-height:360px;align-content:center" role="button" tabindex="0" aria-label="Choose an image or PDF, or drag one here"><span class="dz-icon">${I('upload', 20)}</span><b>Drop an image or PDF</b><span class="hint">PNG, JPG or the first page of a PDF · or press Enter to choose</span><button class="btn btn-outline btn-sm" style="margin-top:8px">Use a CORD test image</button></div>`;
+  return `<div class="card" style="overflow:hidden"><div class="card-head"><span class="row">${I('file', 15)}<span class="mono">cord/test/0042.png</span></span><button class="btn btn-ghost btn-sm">Replace</button></div><div class="viewer" style="min-height:${compact ? 190 : 360}px;border-right:0;padding:${compact ? 16 : 24}px"><div class="doc" style="width:${compact ? 110 : 220}px">${receipt(42, 200, { name: 'cord test 0042' })}</div></div></div>`;
+}
+function resultCard(model, kind, state) {
+  const headR = `<div class="card-head"><span class="row"><span class="model-dot" style="background:hsl(var(--series-${kind}))"></span><b>${model}</b></span>${state === 'valid' ? STATUS.valid() : state === 'invalid' ? STATUS.invalid() : state === 'running' ? chip('info', 'Running', 'loader') : state === 'disabled' ? chip('neutral', 'Unavailable', 'lock') : ''}</div>`;
+  if (state === 'running') return `<div class="card" aria-busy="true">${headR}<div class="card-pad" style="display:grid;gap:8px">${[70, 45, 82, 60, 38, 74, 52].map(w => `<div class="sk" style="height:12px;width:${w}%"></div>`).join('')}<div class="sub" style="margin-top:6px">Generating on Metal · first run loads the model (~6 s)</div></div></div>`;
+  if (state === 'disabled') return `<div class="card">${headR}<div class="card-pad"><div class="banner banner-warning" style="padding:10px 12px">${I('info', 16)}<div><h4>Claude baseline is not configured</h4><p>Set <span class="mono">LLM_BASE_URL</span> and <span class="mono">LLM_API_KEY</span> in .env and restart python run.py.</p></div><span></span></div></div></div>`;
+  if (state === 'invalid') return `<div class="card">${headR}<div class="card-pad" style="display:grid;gap:10px"><div class="err-text" role="alert">${I('alert', 14)}<span>Could not parse JSON after repair (fences stripped, outermost braces tried). Showing raw output.</span></div><pre class="code">Here is the extracted data:\n{menu: [{name: ICE AMERICANO, count: 2,\n  price: 42.000}, {name: CHOCO CROISS</pre><div class="result-meta"><span>Latency <b>2,961 ms</b></span><span>Tokens <b>1,206 in · 64 out</b></span></div></div></div>`;
+  const data = kind === 'claude' ? CORD_JSON : kind === 'trained' ? CORD_JSON : { ...CORD_JSON, menu: [CORD_JSON.menu[0], { name: 'CHOCO CROISANT', count: 1, price: 18500 }], tax: null };
+  const lat = { base: ['2,184', '1,206 in · 142 out'], claude: ['3,412', '1,544 in · 151 out'], trained: ['2,151', '1,206 in · 148 out'] }[kind];
+  return `<div class="card">${headR}<div class="card-pad" style="display:grid;gap:10px"><pre class="code" style="max-height:340px">${jsonHtml(data)}</pre><div class="result-meta"><span>Latency <b>${lat[0]} ms</b></span><span>Tokens <b>${lat[1]}</b></span><button class="btn btn-ghost btn-sm" style="margin-left:auto">Copy JSON</button></div></div></div>`;
+}
+function playground(v) {
+  if (v === 'empty') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(false)}</div><div class="grid g-2">${pgSource(false)}<div class="card"><div class="empty" style="min-height:360px;align-content:center"><h3>JSON appears here</h3><p>Pick a model and drop a document. You get the fields, a valid or invalid badge, latency and tokens.</p><p class="hint mono">Same call as POST /api/ocr</p></div></div></div>`, '', false);
+  if (v === 'running') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(false)}</div><div class="grid g-2">${pgSource(true)}${resultCard('qwen2-vl-2b-4bit · base', 'base', 'running')}</div>`);
+  if (v === 'invalid') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(false)}</div><div class="grid g-2">${pgSource(true)}${resultCard('qwen2-vl-2b-4bit · base', 'base', 'invalid')}</div>`);
+  if (v === 'error') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(false)}</div><div class="grid g-2">${pgSource(true)}<div class="card"><div class="empty" role="alert" style="min-height:360px;align-content:center"><div style="width:44px;height:44px;border-radius:10px;display:grid;place-items:center;background:hsl(var(--danger-soft));color:hsl(var(--danger))">${I('circleX', 20)}</div><h3>Model download failed</h3><p>Could not fetch mlx-community/Qwen2-VL-2B-Instruct-4bit from Hugging Face (network unreachable). Connect and retry; later runs use the local cache.</p><button class="btn btn-primary">${I('refresh', 15)}Retry</button></div></div></div>`);
+  if (v === 'compare') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(true)}</div><div class="grid" data-cmp-outer>${pgSource(true, true)}<div class="cmp">${resultCard('base', 'base', 'valid')}${resultCard('Claude baseline', 'claude', 'valid')}${resultCard('run:r-0416', 'trained', 'valid')}</div></div>`);
+  if (v === 'compare-disabled') return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(true, true)}<p class="hint" style="margin:8px 0 0">Claude baseline is unavailable: LLM_BASE_URL and LLM_API_KEY are not set in .env.</p></div><div class="grid" data-cmp-outer>${pgSource(true, true)}<div class="cmp">${resultCard('base', 'base', 'valid')}${resultCard('Claude baseline', 'claude', 'disabled')}${resultCard('run:r-0416', 'trained', 'running')}</div></div>`);
+  return shell('playground', pgHead() + `<div class="card card-pad" style="margin-bottom:16px">${modelPicker(false)}</div><div class="grid g-2">${pgSource(true)}${resultCard('qwen2-vl-2b-4bit · base', 'base', 'valid')}</div>`);
+}
+
+/* ======================================================================
+   TRAIN
+   ====================================================================== */
+function lossChart(progress = 0.26) {
+  const W = 640, H = 220, L = 40, B = 26, T = 10, R = 10;
+  const n = 60, shown = Math.round(n * progress * 2.0);
+  const tr = Array.from({ length: n }, (_, i) => 2.4 * Math.exp(-i / 11) + 0.32 + Math.sin(i * 1.7) * 0.05 * Math.exp(-i / 30));
+  const va = Array.from({ length: n }, (_, i) => 2.5 * Math.exp(-i / 12) + 0.41);
+  const x = i => L + (i / (n - 1)) * (W - L - R), y = v => T + (1 - v / 2.8) * (H - T - B);
+  const path = (arr, k) => arr.slice(0, k).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+  const vaPts = va.slice(0, shown).map((v, i) => i % 6 === 5 ? `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="hsl(var(--card))" stroke="hsl(var(--series-claude))" stroke-width="1.75"/>` : '').join('');
+  const vaPath = va.slice(0, shown).map((v, i) => [i, v]).filter(([i]) => i % 6 === 5).map(([i, v], k) => `${k ? 'L' : 'M'}${x(i)},${y(v)}`).join('');
+  let grid = ''; [0, 0.7, 1.4, 2.1, 2.8].forEach(v => grid += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`);
+  ['Epoch 1', 'Epoch 2'].forEach((t, i) => grid += `<text x="${L + (i * 0.5 + 0.25) * (W - L - R)}" y="${H - 6}" text-anchor="middle">${t}</text>`);
+  grid += `<line x1="${L + 0.5 * (W - L - R)}" x2="${L + 0.5 * (W - L - R)}" y1="${T}" y2="${H - B}" stroke="hsl(var(--border))" stroke-dasharray="3 3"/>`;
+  const last = tr[shown - 1];
+  return `<div class="chart" role="img" aria-label="Loss chart: train loss ${last.toFixed(3)} at step 412, validation loss ${va[shown - 1].toFixed(3)}"><svg viewBox="0 0 ${W} ${H}">${grid}<path d="${path(tr, shown)}" fill="none" stroke="hsl(var(--series-trained))" stroke-width="2"/><path d="${vaPath}" fill="none" stroke="hsl(var(--series-claude))" stroke-width="1.75" stroke-dasharray="4 3"/>${vaPts}<circle cx="${x(shown - 1)}" cy="${y(last)}" r="4" fill="hsl(var(--series-trained))" stroke="hsl(var(--card))" stroke-width="2"/></svg></div>`;
+}
+const logLines = `<div><span class="t">14:21:07</span> Loading mlx-community/Qwen2-VL-2B-Instruct-4bit from HF cache</div><div><span class="t">14:21:12</span> Tier 16–24 GB · QLoRA r=8 α=16 · batch 1 · grad_accum 8 · max_pixels 401,408</div><div><span class="t">14:21:12</span> Train 800 rows · val 100 rows · test split excluded (100 rows)</div><div><span class="t">14:21:13</span> <span class="w">caffeinate -i active: the Mac will not sleep during this run</span></div><div><span class="t">14:24:40</span> <span class="m">step 100</span> train_loss 1.412 lr 1.0e-4</div><div><span class="t">14:28:02</span> <span class="m">step 200</span> train_loss 0.981 · val_loss 1.043 (best, saved)</div><div><span class="t">14:31:31</span> <span class="m">step 300</span> train_loss 0.774</div><div><span class="t">14:34:55</span> <span class="m">step 400</span> train_loss 0.651 · val_loss 0.702 (best, saved)</div><div><span class="t">14:35:19</span> <span class="m">step 412</span> train_loss 0.638 · 1.9 it/s · peak mem 11.8 GB</div>`;
+function tierCard(intel) {
+  if (intel) return `<div class="card card-pad" style="display:grid;gap:10px"><div class="row between"><h3>Hardware</h3>${chip('danger', 'Training unavailable', 'x')}</div><dl class="kv"><dt>Chip</dt><dd>Intel Core i7</dd><dt>Memory</dt><dd>32 GB</dd><dt>Metal</dt><dd>No</dd></dl><p class="sub" style="margin:0">MLX training needs Apple Silicon. OCR with Claude and evaluation still work on this machine.</p></div>`;
+  return `<div class="card card-pad" style="display:grid;gap:12px"><div class="row between"><h3>Hardware tier</h3>${chip('outline', '16–24 GB tier')}</div><dl class="kv"><dt>Chip</dt><dd>Apple M4</dd><dt>Unified memory</dt><dd>16 GB</dd><dt>Metal</dt><dd>Available</dd><dt>Base model</dt><dd>Qwen2-VL-2B 4-bit</dd><dt>Method</dt><dd>QLoRA, grad checkpointing</dd></dl><p class="hint" style="margin:0">From GET /api/system. Defaults below come from this tier in config.yaml.</p></div>`;
+}
+function trainForm(blocked) {
+  const fi = (id, l, v, h) => `<div class="field"><label for="${id}">${l}</label><input id="${id}" class="input num" value="${v}" inputmode="decimal">${h ? `<span class="hint">${h}</span>` : ''}</div>`;
+  return `<div class="card"><div class="card-head"><h3>New run</h3><span class="sub">Tier defaults · edit any value</span></div><div class="card-pad" style="display:grid;gap:14px">
+    <div class="grid g-2" style="gap:12px"><div class="field"><label for="tds">Dataset</label><select id="tds" class="select"><option>${blocked ? 'invoices-q3' : 'cord'}</option></select></div><div class="field"><label for="tbm">Base model</label><select id="tbm" class="select"><option>qwen2-vl-2b-4bit</option></select></div></div>
+    <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px">${fi('ep', 'Epochs', '2')}${fi('lr', 'Learning rate', '1e-4')}${fi('lr2', 'LoRA r', '8')}${fi('la', 'LoRA alpha', '16')}${fi('bs', 'Batch size', '1')}${fi('ga', 'Grad accum', '8')}${fi('mp', 'max_pixels', '401,408', 'Lower if you hit OOM')}</div>
+    ${blocked ? `<div class="banner banner-warning" style="padding:10px 12px" id="blk">${I('lock', 16)}<div><h4>Start is disabled: the test split is 62% verified</h4><p>Verify the remaining 19 test rows of invoices-q3 in Label Review first. Train and validation may stay unverified.</p></div><a class="btn btn-outline btn-sm" href="#review">Open Label Review</a></div>` : ''}
+    <div class="row"><button class="btn btn-primary" ${blocked ? 'disabled aria-describedby="blk"' : ''}>${I('play', 13)}Start training</button><span class="hint">${blocked ? '' : 'Runs one at a time; a second run waits in the queue.'}</span></div></div></div>`;
+}
+function runsTable() {
+  return `<div class="card"><div class="card-head"><h3>Runs</h3><span class="sub">Saved under data/runs/</span></div><div class="table-wrap sticky-first"><table><thead><tr><th>Run</th><th>Status</th><th>Dataset</th><th class="n">Epochs</th><th class="n">Best val loss</th><th class="n">Duration</th><th>Started</th></tr></thead><tbody>
+    <tr><td class="mono">r-0418</td><td>${STATUS.queued()}</td><td>cord</td><td class="n">3</td><td class="n">—</td><td class="n">—</td><td>Waiting for r-0417</td></tr>
+    <tr><td class="mono">r-0417</td><td>${STATUS.running()}</td><td>cord</td><td class="n">2</td><td class="n">0.702</td><td class="n">14 min</td><td>Today 14:21</td></tr>
+    <tr><td class="mono">r-0416</td><td>${STATUS.done()}</td><td>cord</td><td class="n">2</td><td class="n">0.412</td><td class="n">52 min</td><td>Today 11:05</td></tr>
+    <tr><td class="mono">r-0415</td><td>${STATUS.cancelled()}</td><td>cord</td><td class="n">1</td><td class="n">0.988</td><td class="n">6 min</td><td>Yesterday 18:40</td></tr>
+    <tr><td class="mono">r-0414</td><td>${STATUS.failed()}<div class="hint" style="margin-top:3px">Out of memory at step 37: lower max_pixels or use 2B 4-bit</div></td><td>clinic-forms</td><td class="n">2</td><td class="n">—</td><td class="n">2 min</td><td>Yesterday 17:12</td></tr>
+  </tbody></table></div></div>`;
+}
+function liveRun(state) {
+  const cancelled = state === 'cancelled';
+  return `<div class="card"><div class="card-head"><div class="row"><h3>r-0417</h3>${cancelled ? STATUS.cancelled() : STATUS.running()}<span class="sub">cord · qwen2-vl-2b-4bit · seed 42</span></div>${cancelled ? `<button class="btn btn-outline btn-sm">Start a new run</button>` : `<button class="btn btn-danger btn-sm">${I('square', 13)}Cancel run</button>`}</div>
+    <div class="card-pad" style="display:grid;gap:16px">
+      <div style="display:grid;gap:8px"><div class="row between"><span class="sub num">Epoch 1 of 2 · step 412 of 1,600</span><span class="num" style="font-weight:600">${cancelled ? 'Stopped at 26%' : '26% · ETA 38 min'}</span></div><div class="progress lg ${cancelled ? 'paused' : ''}" role="progressbar" aria-valuenow="26" aria-valuemin="0" aria-valuemax="100" aria-label="Training progress"><i style="width:26%"></i></div></div>
+      <div class="grid" style="gap:18px"><div style="display:grid;gap:8px"><div class="row between"><h4>Loss</h4><div class="legend"><span><i style="background:hsl(var(--series-trained))"></i>Train 0.638</span><span><i style="background:hsl(var(--series-claude))"></i>Val 0.702 (best)</span></div></div>${lossChart()}</div>
+      <div style="display:grid;gap:8px;align-content:start"><div class="row between"><h4>Log</h4><span class="hint">train.log · streaming</span></div><div class="log" role="log" aria-live="off" tabindex="0" aria-label="Training log">${logLines}${cancelled ? '<div><span class="t">14:35:40</span> <span class="w">Cancelled by user · process group terminated · best checkpoint kept (step 400)</span></div>' : ''}</div></div></div>
+    </div></div>`;
+}
+const trHead = (d = 'Fine-tune a LoRA adapter on this Mac with MLX. Training runs in the background; you can leave this page.') => head('Train', d);
+function train(v) {
+  if (v === 'empty') return shell('train', trHead() + `<div class="grid g-side"><div class="stack">${trainForm(false)}<div class="card"><div class="empty"><h3>No runs yet</h3><p>Start a run above. Two epochs on cord takes about 50 minutes on a 16 GB M4. The loss chart and log stream live while it runs.</p></div></div></div><div class="stack">${tierCard()}</div></div>`, '', false);
+  if (v === 'blocked') return shell('train', trHead() + `<div class="grid g-side"><div class="stack">${trainForm(true)}${runsTable()}</div><div class="stack">${tierCard()}</div></div>`, '', false);
+  if (v === 'intel') return shell('train', trHead() + `<div class="banner banner-danger" role="alert" style="margin-bottom:16px">${I('circleX', 18)}<div><h4>Training is disabled on this machine</h4><p>OCR Studio trains with MLX, which needs an Apple Silicon Mac (M1–M4). Playground with Claude and Evaluate still work.</p></div><span></span></div><div class="grid g-side"><div class="stack">${trainForm(false).replace('<button class="btn btn-primary" >', '<button class="btn btn-primary" disabled>')}</div><div class="stack">${tierCard(true)}</div></div>`, '', false);
+  if (v === 'loading') return shell('train', trHead() + `<div class="grid g-side"><div class="stack"><div class="sk" style="height:380px;border-radius:12px"></div><div class="sk" style="height:240px;border-radius:12px"></div></div><div class="stack"><div class="sk" style="height:220px;border-radius:12px"></div></div></div>`);
+  if (v === 'failed') return shell('train', trHead() + `<div class="banner banner-danger" role="alert" style="margin-bottom:16px">${I('circleX', 18)}<div><h4>r-0414 failed: out of memory at step 37</h4><p>Peak 15.6 GB of 16 GB. Lower max_pixels to 262,144 or keep batch size 1 and retry. The log is saved in data/runs/r-0414/train.log.</p></div><button class="btn btn-outline btn-sm">Retry with lower max_pixels</button></div><div class="grid g-side"><div class="stack">${runsTable()}</div><div class="stack">${tierCard()}</div></div>`, '', false);
+  if (v === 'cancelled') return shell('train', trHead() + `<div class="grid g-side"><div class="stack">${liveRun('cancelled')}${runsTable().replace(STATUS.running(), STATUS.cancelled())}</div><div class="stack">${tierCard()}</div></div>`, toast('success', 'Run r-0417 cancelled', 'Best checkpoint kept at step 400'), false);
+  return shell('train', trHead() + `<div class="grid g-side"><div class="stack">${liveRun()}${runsTable()}</div><div class="stack">${tierCard()}${trainForm(false)}</div></div>`);
+}
+
+/* ======================================================================
+   EVALUATE
+   ====================================================================== */
+const MODELS = [
+  { id: 'base', label: 'qwen2-vl-2b-4bit', kind: 'base', f1: .612, valid: 88.0, lat: 2.41, p95: 3.90, thr: 24.9, cost: 0.27, d: '—' },
+  { id: 'claude', label: 'Claude baseline', kind: 'claude', f1: .874, valid: 100, lat: 3.12, p95: 5.80, thr: 19.2, cost: 9.84, d: '+0.262' },
+  { id: 'run', label: 'run:r-0416', kind: 'trained', f1: .861, valid: 98.0, lat: 2.38, p95: 3.71, thr: 25.2, cost: 0.26, d: '+0.249' },
+];
+const FIELDS = [['menu.name', .58, .86, .84], ['menu.count', .71, .93, .92], ['menu.price', .62, .88, .87], ['subtotal', .55, .85, .83], ['tax', .49, .80, .82], ['total', .68, .92, .91]];
+const TYPES = [['text', .58, .86, .84], ['number', .62, .87, .87], ['list item', .64, .89, .88]];
+function f1Chart(rows) {
+  const W = 680, H = 250, L = 34, B = 34, T = 10, R = 6, gw = (W - L - R) / rows.length, bw = Math.min(22, gw / 4.2);
+  let s = ''; [0, .25, .5, .75, 1].forEach(v => { const y = T + (1 - v) * (H - T - B); s += `<line class="grid-l" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${v.toFixed(2)}</text>`; });
+  rows.forEach((r, i) => { const cx = L + gw * i + gw / 2; ['base', 'claude', 'trained'].forEach((k, j) => { const v = r[j + 1], h = v * (H - T - B), x = cx + (j - 1.5) * (bw + 3) + 1.5; s += `<rect x="${x}" y="${T + (H - T - B) - h}" width="${bw}" height="${h}" rx="2" fill="hsl(var(--series-${k}))"><title>${r[0]} · ${k}: ${v.toFixed(2)}</title></rect>`; }); s += `<text x="${cx}" y="${H - 12}" text-anchor="middle">${r[0]}</text>`; });
+  return `<div class="chart" role="img" aria-label="Per-field F1 grouped bars for base, Claude and run r-0416. ${rows.map(r => `${r[0]}: ${r[1]}, ${r[2]}, ${r[3]}`).join('; ')}"><svg viewBox="0 0 ${W} ${H}">${s}</svg></div>`;
+}
+function leaderboard() {
+  const best = { f1: 'claude', valid: 'claude', lat: 'run', p95: 'run', thr: 'run', cost: 'run' };
+  const td = (m, k, txt) => `<td class="n ${best[k] === m.id ? 'best' : ''}">${txt}${best[k] === m.id ? '<span class="best-mark">best</span>' : ''}</td>`;
+  return `<div class="table-wrap sticky-first"><table><caption class="sub" style="text-align:left;padding:0 14px 8px;caption-side:top">100 test docs · best value per column marked “best”</caption><thead><tr><th>Model</th><th class="n">Micro-F1</th><th class="n">Δ vs base</th><th class="n">Valid JSON</th><th class="n">Latency mean</th><th class="n">P95</th><th class="n">Docs / min</th><th class="n">Cost / 1k docs</th><th class="n">Δ cost vs Claude</th></tr></thead><tbody>
+    ${MODELS.map(m => `<tr><td style="white-space:nowrap"><span class="model-dot" style="background:hsl(var(--series-${m.kind}))"></span><b style="font-weight:500">${m.label}</b></td>${td(m, 'f1', m.f1.toFixed(3))}<td class="n ${m.d.startsWith('+') ? 'delta-up' : ''}">${m.d}</td>${td(m, 'valid', m.valid.toFixed(1) + '%')}${td(m, 'lat', m.lat.toFixed(2) + ' s')}${td(m, 'p95', m.p95.toFixed(2) + ' s')}${td(m, 'thr', m.thr.toFixed(1))}${td(m, 'cost', '$' + m.cost.toFixed(2))}<td class="n">${m.id === 'claude' ? '—' : '−97%'}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function worst() {
+  const s = (img, f1, model, diff) => `<div class="card" style="overflow:hidden"><div class="card-head"><span class="row"><span class="mono">${img}</span>${chip('danger', 'F1 ' + f1)}</span><span class="sub">${model}</span></div><div style="display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px 14px"><div class="thumb" style="padding:5px">${receipt(img.length * 3 + f1.length, 90, { name: img })}</div><pre class="code" style="font-size:11.5px;padding:8px 14px">${diff}</pre></div></div>`;
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px">
+    ${s('test/0042.png', '0.31', 'run:r-0416', `<span class="diff-del"><span class="diff-tag">gold</span>"total": 45500</span><span class="diff-add"><span class="diff-tag">pred</span>"total": 4550</span><span class="diff-del"><span class="diff-tag">gold</span>"menu.name": "ICE AMERICANO"</span><span class="diff-add"><span class="diff-tag">pred</span>"menu.name": "ICE AMERICAN0"</span>`)}
+    ${s('test/0077.png', '0.40', 'run:r-0416', `<span class="diff-del"><span class="diff-tag">gold</span>"tax": 3182</span><span class="diff-add"><span class="diff-tag">pred</span>"tax": null</span><span><span class="diff-tag">same</span>"total": 35000</span>`)}
+    ${s('test/0013.png', '0.44', 'run:r-0416', `<span class="diff-del"><span class="diff-tag">gold</span>"menu.count": 3</span><span class="diff-add"><span class="diff-tag">pred</span>"menu.count": 1</span>`)}
+    ${s('test/0090.png', '0.50', 'run:r-0416', `<span class="diff-del"><span class="diff-tag">gold</span>"subtotal": 128000</span><span class="diff-add"><span class="diff-tag">pred</span>"subtotal": 12800</span>`)}
+    ${s('test/0061.png', '0.52', 'run:r-0416', `<span class="diff-del"><span class="diff-tag">gold</span>"menu.name": "NASI GORENG SPC"</span><span class="diff-add"><span class="diff-tag">pred</span>"menu.name": "NASI GORENG"</span>`)}
+  </div>`;
+}
+function evalSetup(disabled409) {
+  return `<div class="card card-pad" style="display:grid;gap:14px"><div class="grid" style="grid-template-columns:200px minmax(0,1fr) auto;gap:14px;align-items:end" data-eval-setup>
+    <div class="field"><label for="eds">Dataset · test split</label><select id="eds" class="select"><option>${disabled409 ? 'invoices-q3 (50 test)' : 'cord (100 test)'}</option></select></div>
+    <div class="field"><span class="label" id="em-l">Models (up to 3)</span><div class="mp" role="group" aria-labelledby="em-l"><button class="mp-opt" role="checkbox" aria-checked="true"><span class="box">${I('check', 10)}</span><span class="model-dot" style="background:hsl(var(--series-base));margin:0"></span>base</button><button class="mp-opt" role="checkbox" aria-checked="true"><span class="box">${I('check', 10)}</span><span class="model-dot" style="background:hsl(var(--series-claude));margin:0"></span>Claude baseline</button><button class="mp-opt" role="checkbox" aria-checked="true"><span class="box">${I('check', 10)}</span><span class="model-dot" style="background:hsl(var(--series-trained));margin:0"></span>run:r-0416</button><button class="mp-opt" role="checkbox" aria-checked="false" aria-disabled="true" title="3 models selected: remove one to add run:r-0415"><span class="box"></span>run:r-0415</button></div></div>
+    <button class="btn btn-primary" ${disabled409 ? 'disabled aria-describedby="e409"' : ''}>${I('play', 13)}Run evaluation</button></div>
+    ${disabled409 ? `<div class="banner banner-warning" id="e409" role="alert" style="padding:10px 12px">${I('lock', 16)}<div><h4>Evaluation is blocked: 19 test rows are not verified</h4><p>Claude-labelled test rows must be checked by a person before they can score a model.</p></div><a class="btn btn-outline btn-sm" href="#review">Review 19 rows</a></div>` : ''}</div>`;
+}
+const evHead = () => head('Evaluate', 'Score up to 3 models on the locked test split: per-field precision, recall and F1, valid JSON, latency and cost.', `<button class="btn btn-outline">${I('dl', 15)}chart.png</button><button class="btn btn-primary">${I('dl', 15)}Export report.md</button>`);
+function evalResults(gates, tab) {
+  const banner = gates === 'fail'
+    ? `<div class="banner banner-danger" role="alert">${I('circleX', 18)}<div><h4>Quality gates failed for run:r-0419 (2 of 3)</h4><ul><li>Valid JSON is 93.0%, below the 95% gate.</li><li>Micro-F1 0.598 is not above base (0.612).</li></ul><p style="margin-top:4px">Passed: every schema field appears in the per-field table. Reasons are also written to report.md.</p></div><span></span></div>`
+    : `<div class="banner banner-success">${I('circleCheck', 18)}<div><h4>Quality gates passed for run:r-0416</h4><p>Valid JSON 98.0% (gate 95%) · micro-F1 0.861 beats base 0.612 · all 6 schema fields reported.</p></div><span></span></div>`;
+  const rows = tab === 'type' ? TYPES : FIELDS;
+  const lb = gates === 'fail' ? leaderboard().replace('run:r-0416', 'run:r-0419').replace('>0.861<', '>0.598<').replace('+0.249', '−0.014').replace('delta-up">−0.014', 'delta-down">−0.014').replace('>98.0%<', '>93.0%<') : leaderboard();
+  const out = `<div class="stack">${banner}
+    <div class="card"><div class="card-head"><div><h3>Leaderboard</h3></div><span class="sub">eval e-0031 · cord · 19 Dec 15:48 · seed 42</span></div>${lb}</div>
+    <div class="card"><div class="card-head"><div class="tabs" role="tablist" style="border:0"><button role="tab" aria-selected="${tab !== 'type'}">By field</button><button role="tab" aria-selected="${tab === 'type'}">By field type</button></div><div class="legend"><span><i style="background:hsl(var(--series-base))"></i>base</span><span><i style="background:hsl(var(--series-claude))"></i>Claude</span><span><i style="background:hsl(var(--series-trained))"></i>run:r-0416</span></div></div>
+      <div class="card-pad">${f1Chart(rows)}${tab === 'type' ? '<p class="hint" style="margin:8px 0 0">No date fields in the cord schema, so the date group is not shown.</p>' : ''}</div>
+      <div class="table-wrap sticky-first" style="border-top:1px solid hsl(var(--border))"><table><thead><tr><th>${tab === 'type' ? 'Type' : 'Field'}</th><th class="n">base P / R / F1</th><th class="n">Claude P / R / F1</th><th class="n">run:r-0416 P / R / F1</th><th class="n">Gold count</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td class="mono">${r[0]}</td><td class="n">${(r[1] + .03).toFixed(2)} / ${(r[1] - .03).toFixed(2)} / <b>${r[1].toFixed(2)}</b></td><td class="n">${(r[2] + .02).toFixed(2)} / ${(r[2] - .02).toFixed(2)} / <b>${r[2].toFixed(2)}</b></td><td class="n">${(r[3] + .02).toFixed(2)} / ${(r[3] - .02).toFixed(2)} / <b>${r[3].toFixed(2)}</b></td><td class="n">${r[0].startsWith('menu') || r[0] === 'text' || r[0] === 'list item' ? 312 : 100}</td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div class="stack" style="gap:10px"><div class="row between"><h3>5 worst samples</h3><span class="sub">Lowest per-document F1 for run:r-0416 · gold vs prediction</span></div>${worst()}</div></div>`;
+  return gates === 'fail' ? out.replace(/run:r-0416/g, 'run:r-0419') : out;
+}
+function evaluate(v) {
+  if (v === 'empty') return shell('evaluate', head('Evaluate', 'Score up to 3 models on the locked test split: per-field precision, recall and F1, valid JSON, latency and cost.') + evalSetup(false) + `<div class="card" style="margin-top:16px"><div class="empty">${emptyArt()}<h3>No evaluations yet</h3><p>Pick base and Claude and run your first baseline. It works before any training run exists; add a trained run later to compare all three.</p></div></div>`, '', false);
+  if (v === 'running') return shell('evaluate', head('Evaluate', 'Score up to 3 models on the locked test split.') + evalSetup(false).replace('<button class="btn btn-primary" >', '<button class="btn btn-primary" disabled>') + `<div class="card card-pad" style="margin-top:16px;display:grid;gap:14px" aria-live="polite"><div class="row between"><h3>Evaluating on cord · 100 test docs</h3><button class="btn btn-danger btn-sm">Cancel</button></div>
+    ${[['base', 'qwen2-vl-2b-4bit', 100, 'Done'], ['claude', 'Claude baseline', 64, '64 of 100'], ['trained', 'run:r-0416', 0, 'Waiting']].map(([k, l, p, t]) => `<div style="display:grid;grid-template-columns:180px 1fr 90px;gap:12px;align-items:center" data-ev-row><span class="row" style="flex-wrap:nowrap"><span class="model-dot" style="background:hsl(var(--series-${k}))"></span>${l}</span><div class="progress" role="progressbar" aria-label="${l} progress" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${p}%;${p === 100 ? 'background:hsl(var(--success))' : ''}"></i></div><span class="sub num" style="text-align:right">${t}</span></div>`).join('')}
+    <div class="hint">Overall 164 of 300 predictions · results appear when all models finish</div></div>
+    <div class="sk" style="height:180px;border-radius:12px;margin-top:16px"></div>`);
+  if (v === 'blocked') return shell('evaluate', head('Evaluate', 'Score up to 3 models on the locked test split.') + evalSetup(true), '', false);
+  if (v === 'error') return shell('evaluate', evHead() + errorBlock('Evaluation e-0032 failed', 'The Claude baseline returned 429 (rate limited) on 12 of 100 docs after 3 retries. Base results are saved. Retry to finish Claude, or run without it.', 'Retry Claude'));
+  if (v === 'gates-fail') return shell('evaluate', evHead() + evalSetup(false) + '<div style="height:16px"></div>' + evalResults('fail'), '', false);
+  if (v === 'by-type') return shell('evaluate', evHead() + evalSetup(false) + '<div style="height:16px"></div>' + evalResults('pass', 'type'), '', false);
+  return shell('evaluate', evHead() + evalSetup(false) + '<div style="height:16px"></div>' + evalResults('pass'), toast('success', 'report.md downloaded', 'data/reports/e-0031/report.md'), false);
+}
+
+/* ======================================================================
+   COMPONENTS SHEET (T-4, T-13)
+   ====================================================================== */
+function components() {
+  const sw = (n, v) => `<div style="display:grid;gap:4px"><div style="height:40px;border-radius:8px;border:1px solid hsl(var(--border));background:hsl(var(${v}))"></div><span class="hint mono" style="font-size:10.5px">${n}</span></div>`;
+  return shell('components', head('Components', 'Every primitive with its states. Focus rings shown statically where marked "focus"; tab through the live ones.') + `<div class="stack">
+    <div class="card card-pad" style="display:grid;gap:12px"><h3>Color tokens</h3><div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px">${[['background', '--background'], ['card', '--card'], ['muted', '--muted'], ['border', '--border'], ['input', '--input'], ['foreground', '--foreground'], ['muted-fg', '--muted-foreground'], ['primary', '--primary'], ['accent', '--accent'], ['ring', '--ring'], ['success', '--success'], ['warning', '--warning'], ['danger', '--danger'], ['flag', '--flag'], ['series-base', '--series-base'], ['series-claude', '--series-claude'], ['series-trained', '--series-trained']].map(([n, v]) => sw(n, v)).join('')}</div></div>
+    <div class="grid g-2">
+      <div class="card card-pad" style="display:grid;gap:12px"><h3>Button</h3>
+        <div class="row"><button class="btn btn-primary">Start training</button><button class="btn btn-primary is-hover">Hover</button><button class="btn btn-primary is-focus">Focus</button><button class="btn btn-primary" disabled>Disabled</button><button class="btn btn-primary">${I('loader', 15, 'spin')}Importing…</button></div>
+        <div class="row"><button class="btn btn-outline">Load CORD sample</button><button class="btn btn-outline is-hover">Hover</button><button class="btn btn-outline is-focus">Focus</button><button class="btn btn-outline" disabled>Disabled</button></div>
+        <div class="row"><button class="btn btn-ghost">Cancel</button><button class="btn btn-danger">Cancel run</button><button class="btn btn-outline btn-sm">Small</button><button class="icon-btn" aria-label="Zoom in">${I('zoomIn', 16)}</button></div></div>
+      <div class="card card-pad" style="display:grid;gap:12px"><h3>Inputs</h3>
+        <div class="field"><label for="c1">Name</label><input id="c1" class="input" placeholder="e.g. invoices-q3"></div>
+        <div class="field"><label for="c2">Focus</label><input id="c2" class="input is-focus" value="clinic-forms"></div>
+        <div class="field"><label for="c3">Error</label><input id="c3" class="input is-error" value="0" aria-invalid="true" aria-describedby="c3e"><span class="err-text" id="c3e">${I('alert', 14)}Epochs must be between 1 and 20.</span></div>
+        <div class="field"><label for="c4">Disabled</label><input id="c4" class="input" value="Qwen2-VL-2B 4-bit" disabled></div>
+        <div class="row"><select class="select" style="width:160px" aria-label="Select"><option>cord</option></select><button class="switch" role="switch" aria-checked="true" aria-label="Compare on"></button><button class="switch" role="switch" aria-checked="false" aria-label="Compare off"></button><div class="seg" role="tablist"><button role="tab" aria-selected="true">Test</button><button role="tab">Val</button><button role="tab">Train</button></div></div></div>
+    </div>
+    <div class="grid g-2">
+      <div class="card card-pad" style="display:grid;gap:12px"><h3>StatusChip (text + color)</h3><div class="row">${Object.values(STATUS).map(f => f()).join('')}${chip('warning', 'Low confidence', 'alert')}</div><h3 style="margin-top:6px">Progress, skeleton, tooltip</h3><div class="progress lg"><i style="width:62%"></i></div><div class="progress lg paused"><i style="width:41%"></i></div><div class="sk" style="height:14px;width:70%"></div><div class="row"><span class="tip" role="tooltip">Set LLM_BASE_URL and LLM_API_KEY in .env to enable Claude</span></div></div>
+      <div class="card card-pad" style="display:grid;gap:12px"><h3>Dropzone</h3><div class="grid g-2" style="gap:10px"><div class="dropzone" role="button" tabindex="0" aria-label="Idle dropzone"><span class="dz-icon">${I('upload', 18)}</span><b>Idle</b><span class="hint">Enter or Space opens the file picker</span></div><div class="dropzone is-drag"><span class="dz-icon">${I('upload', 18)}</span><b>Dragging over</b><span class="hint">Release to upload</span></div><div class="dropzone is-focus"><span class="dz-icon">${I('upload', 18)}</span><b>Keyboard focus</b></div><div class="dropzone" style="border-color:hsl(var(--danger))"><span class="dz-icon" style="color:hsl(var(--danger))">${I('alert', 18)}</span><b>Rejected</b><span class="hint">Only .zip files</span></div></div></div>
+    </div>
+    <div class="grid g-2">
+      <div class="card card-pad" style="display:grid;gap:10px"><h3>Banners</h3><div class="banner banner-info">${I('info', 16)}<p>The test split is locked.</p><span></span></div><div class="banner banner-success">${I('circleCheck', 16)}<p>Quality gates passed.</p><span></span></div><div class="banner banner-warning">${I('alert', 16)}<p>19 test rows are not verified.</p><span></span></div><div class="banner banner-danger">${I('circleX', 16)}<p>Out of memory at step 37.</p><span></span></div></div>
+      <div class="card card-pad" style="display:grid;gap:10px;position:relative;min-height:260px"><h3>Toast (sonner)</h3><div class="toast" style="animation:none">${'<span style="color:hsl(var(--success))">' + I('circleCheck', 18) + '</span>'}<div><b>CORD sample loaded</b><span class="sub">cord · 800 / 100 / 100</span></div><button class="icon-btn" style="width:24px;height:24px" aria-label="Dismiss">${I('x', 14)}</button></div><div class="toast" style="animation:none"><span style="color:hsl(var(--danger))">${I('circleX', 18)}</span><div><b>Upload rejected</b><span class="sub">No images/ folder in scans-dec.zip</span></div><button class="icon-btn" style="width:24px;height:24px" aria-label="Dismiss">${I('x', 14)}</button></div><h3 style="margin-top:6px">JSON viewer</h3><pre class="code">${jsonHtml({ subtotal: 68500, tax: null, total: 75350 })}</pre></div>
+    </div></div>`, '', false);
+}
+
+/* ======================================================================
+   registry + rendering
+   ====================================================================== */
+const SCREENS = {
+  datasets: { label: 'Datasets', fn: datasets, states: { filled: 'Filled', empty: 'Empty', loading: 'Loading', error: 'Error', 'cord-loading': 'Loading CORD', upload: 'Upload dialog', 'upload-drag': 'Drag over', 'upload-uploading': 'Importing', 'upload-error': '400 bad zip', 'schema-invalid': 'Schema invalid', 'upload-report': 'Import report' } },
+  detail: { label: 'Dataset detail', fn: detail, states: { filled: 'Filled', 'schema-edit': 'Schema error', loading: 'Loading', error: 'Error' } },
+  review: { label: 'Label Review', fn: review, states: { filled: 'Running', 'no-labels': 'Images only', estimate: 'Estimate', paused: 'Paused', accepted: 'Accepted', empty: 'All verified', loading: 'Loading', error: 'Error' } },
+  playground: { label: 'Playground', fn: playground, states: { filled: 'Valid', empty: 'Empty', running: 'Running', invalid: 'Invalid', compare: 'Compare 3', 'compare-disabled': 'Compare, disabled', error: 'Error' } },
+  train: { label: 'Train', fn: train, states: { filled: 'Live run', empty: 'No runs', blocked: 'Blocked', intel: 'Not Apple Silicon', cancelled: 'Cancelled', failed: 'Failed OOM', loading: 'Loading' } },
+  evaluate: { label: 'Evaluate', fn: evaluate, states: { filled: 'Results', 'gates-fail': 'Gates failed', 'by-type': 'By type', running: 'Running', empty: 'Empty', blocked: '409 unverified', error: 'Error' } },
+  components: { label: 'Components', fn: components, states: { filled: 'All' } },
+};
+const S = { screen: 'datasets', state: 'filled', theme: 'light', frame: 'both' };
+function readHash() { const [sc, st, th] = location.hash.replace('#', '').split('/'); if (SCREENS[sc]) { S.screen = sc; S.state = SCREENS[sc].states[st] ? st : 'filled'; } if (th === 'dark' || th === 'light') S.theme = th; }
+function writeHash() { history.replaceState(null, '', `#${S.screen}/${S.state}/${S.theme}`); }
+function render() {
+  const scr = SCREENS[S.screen];
+  document.getElementById('screenBtns').innerHTML = '<span class="lbl">Screen</span>' + Object.entries(SCREENS).map(([k, v]) => `<button data-screen="${k}" aria-pressed="${k === S.screen}">${v.label}</button>`).join('');
+  document.getElementById('stateBtns').innerHTML = '<span class="lbl">State</span>' + Object.entries(scr.states).map(([k, v]) => `<button data-state="${k}" aria-pressed="${k === S.state}">${v}</button>`).join('');
+  document.querySelectorAll('[data-theme]').forEach(b => b.setAttribute('aria-pressed', b.dataset.theme === S.theme));
+  document.querySelectorAll('[data-frame]').forEach(b => b.setAttribute('aria-pressed', b.dataset.frame === S.frame));
+  const html = scr.fn(S.state); const cap = `${scr.label} · ${scr.states[S.state]} · ${S.theme}`;
+  const d = `<section class="frame-wrap" aria-label="Desktop frame"><p class="frame-cap"><span>Desktop · ${cap}</span><span>1280+</span></p><div class="frame"><div class="app theme-${S.theme}">${html}</div></div></section>`;
+  const m = `<section class="frame-wrap mobile" aria-label="Mobile frame"><p class="frame-cap"><span>Mobile · ${cap}</span><span>390 px</span></p><div class="frame"><div class="app theme-${S.theme}">${html}</div></div></section>`;
+  document.getElementById('stage').innerHTML = (S.frame !== 'mobile' ? d : '') + (S.frame !== 'desktop' ? m : '');
+  writeHash();
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-screen],[data-state],[data-theme],[data-frame],[data-nav],[data-toggle-theme],a[href^="#"]'); if (!t) return;
+  if (t.dataset.screen) { S.screen = t.dataset.screen; S.state = 'filled'; }
+  else if (t.dataset.state) S.state = t.dataset.state;
+  else if (t.dataset.theme) S.theme = t.dataset.theme;
+  else if (t.dataset.frame) S.frame = t.dataset.frame;
+  else if (t.dataset.nav) { S.screen = t.dataset.nav; S.state = 'filled'; }
+  else if (t.hasAttribute('data-toggle-theme')) S.theme = S.theme === 'dark' ? 'light' : 'dark';
+  else if (t.matches('a[href^="#"]')) { e.preventDefault(); const k = t.getAttribute('href').slice(1); if (SCREENS[k]) { S.screen = k; S.state = 'filled'; } }
+  else if (t.classList.contains('ds-card')) { S.screen = 'detail'; S.state = 'filled'; }
+  render();
+});
+document.addEventListener('click', e => { const c = e.target.closest('.ds-card'); if (c && !e.target.closest('button')) { S.screen = 'detail'; S.state = 'filled'; render(); } });
+readHash(); render();
+</script>
+</body>
+</html>
