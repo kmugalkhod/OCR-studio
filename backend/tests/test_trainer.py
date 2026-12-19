@@ -189,7 +189,6 @@ HubError.__name__ = "RepositoryNotFoundError"
         (RuntimeError("[metal::malloc] Attempting to allocate 9 GB"), "oom"),
         (RuntimeError("Insufficient Memory (00000008:kIOGPUCommandBufferCallbackErrorOutOfMemory)"), "oom"),
         (NotAppleSiliconError("no"), "not_apple_silicon"),
-        (ModuleNotFoundError("No module named 'mlx'", name="mlx"), "not_apple_silicon"),
         (DownloadError("offline"), "download"),
         (HubError("404 repo"), "download"),
         (ValueError("bad shape"), "error"),
@@ -199,6 +198,26 @@ HubError.__name__ = "RepositoryNotFoundError"
 def test_classify_error(exc: BaseException, kind: str) -> None:
     result = classify_error(exc)
     assert result["error_kind"] == kind and result["hint"] and result["error"]
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "kind"),
+    [
+        ("Darwin", "arm64", "mlx_missing"),
+        ("Darwin", "x86_64", "not_apple_silicon"),
+        ("Linux", "x86_64", "not_apple_silicon"),
+    ],
+)
+def test_missing_mlx_module_is_classified_by_platform(
+    monkeypatch: pytest.MonkeyPatch, system: str, machine: str, kind: str
+) -> None:
+    monkeypatch.setattr(train_worker.platform, "system", lambda: system)
+    monkeypatch.setattr(train_worker.platform, "machine", lambda: machine)
+    for missing in ("mlx", "mlx_vlm", "mlx.core"):
+        result = classify_error(ModuleNotFoundError(f"No module named '{missing}'", name=missing))
+        assert result["error_kind"] == kind
+    if kind == "mlx_missing":
+        assert "pip install -r backend/requirements-mlx.txt" in result["hint"]
 
 
 def test_get_trainer() -> None:
