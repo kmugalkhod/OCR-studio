@@ -24,7 +24,7 @@ def _rows(settings: Settings, ds: str) -> list[dict]:
 
 
 @pytest.mark.xfail(
-    strict=True, reason="T-24 QA bug: _commit uses the row snapshot from job start; remove this marker with the fix"
+    strict=True, reason="T-24 QA bug: _commit trusts the job-start row snapshot; drop marker with fix"
 )
 def test_human_label_saved_while_job_runs_is_not_overwritten(
     client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
