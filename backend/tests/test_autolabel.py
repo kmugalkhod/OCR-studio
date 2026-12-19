@@ -394,3 +394,39 @@ def test_human_label_written_while_the_job_runs_is_kept(
         assert (json.loads(r["fields_json"]), r["source"], r["verified"]) == (human, "human", 1)
         assert json.loads(r["claude_fields_json"]) == VALID  # Claude's answer kept for teacher accuracy
     assert autolabel.teacher_accuracy(settings, ds)["rows"] == 3
+
+
+def test_concurrent_start_job_calls_create_exactly_one_job(
+    settings: Settings, tmp_path: Path, manager: JobManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """QA T-24: check-and-create is atomic per dataset, so racing starts never run the job twice."""
+    ds = make_dataset(settings, tmp_path, unlabeled=4, labeled=0)
+    gate = threading.Event()
+    client = FakeClient(gate=gate)
+    use_client(monkeypatch, client)
+    barrier = threading.Barrier(8)
+    started: list[str] = []
+    refused: list[int] = []
+
+    def start() -> None:
+        barrier.wait()
+        try:
+            started.append(autolabel.start_job(manager, settings, ds).id)
+        except autolabel.AutolabelError as exc:
+            refused.append(exc.status_code)
+
+    threads = [threading.Thread(target=start) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    gate.set()
+    assert len(started) == 1 and refused == [409] * 7
+    run_to_end(manager, started[0])
+    jobs = (
+        registry.connect(settings)
+        .execute("SELECT COUNT(*) FROM jobs WHERE kind = 'autolabel' AND ref_id = ?", (ds,))
+        .fetchone()[0]
+    )
+    assert jobs == 1
+    assert set(client.calls.values()) == {1} and len(client.calls) == 8  # 4 rows x 2 passes, once each

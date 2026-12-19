@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+import threading
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -30,6 +31,8 @@ from app.core.schema import CompiledSchema, check_template, compile_schema
 log = logging.getLogger(__name__)
 
 KIND = "autolabel"
+_start_locks: dict[str, threading.Lock] = {}
+_start_locks_guard = threading.Lock()
 ROW_ATTEMPTS = 3  # a row is skipped after this many failed attempts
 TEMPERATURES = (0.0, 0.7)
 Scope = Literal["unlabeled", "all"]
@@ -359,26 +362,39 @@ def start_job(
     scope: Scope | None = None,
     limit: int | None = None,
 ):  # noqa: ANN201 - returns a jobs.Job
-    """Validate and start an autolabel job. Raises AutolabelError (400/404/409)."""
+    """Validate and start an autolabel job. Raises AutolabelError (400/404/409).
+
+    The "is a job already active?" check and the job creation run under a per-dataset lock, so concurrent
+    starts (a double click, a retry) create exactly one job; the others get 409. `manager.start` writes the
+    job row as `queued` before it returns, so the next caller in the lock sees it. The server is a single
+    process (ARCHITECTURE.md), so an in-process lock is enough.
+    """
     template = _require_dataset(settings, dataset_id)
     errors = check_template(template)
     if errors:
         raise AutolabelError(f"The dataset schema is invalid: {'; '.join(errors)}")
-    existing = active_job_id(settings, dataset_id)
-    if existing:
-        raise AutolabelError(
-            f"An auto-label job ({existing}) already exists for this dataset; resume or cancel it", 409
-        )
-    scope = resolve_scope(registry.connect(settings), dataset_id, scope)
-    if not target_rows(settings, dataset_id, scope, limit):
-        raise AutolabelError("Nothing to label: every row already has a Claude label", 409)
-    params = {"scope": scope, "limit": limit}
+    with _start_lock(dataset_id):
+        existing = active_job_id(settings, dataset_id)
+        if existing:
+            raise AutolabelError(
+                f"An auto-label job ({existing}) already exists for this dataset; resume or cancel it", 409
+            )
+        scope = resolve_scope(registry.connect(settings), dataset_id, scope)
+        if not target_rows(settings, dataset_id, scope, limit):
+            raise AutolabelError("Nothing to label: every row already has a Claude label", 409)
+        params = {"scope": scope, "limit": limit}
 
-    def first_run(ctx: JobContext) -> None:
-        ctx.job.progress = {**params, **ctx.job.progress}
-        run_autolabel(ctx)
+        def first_run(ctx: JobContext) -> None:
+            ctx.job.progress = {**params, **ctx.job.progress}
+            run_autolabel(ctx)
 
-    return manager.start(KIND, first_run, ref_id=dataset_id)
+        return manager.start(KIND, first_run, ref_id=dataset_id)
+
+
+def _start_lock(dataset_id: str) -> threading.Lock:
+    """The lock that serialises job starts for one dataset."""
+    with _start_locks_guard:
+        return _start_locks.setdefault(dataset_id, threading.Lock())
 
 
 def register(manager: JobManager) -> None:

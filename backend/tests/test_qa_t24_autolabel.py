@@ -13,7 +13,6 @@ from app.core import registry
 from app.core.config import Settings
 
 
-@pytest.mark.xfail(strict=True, reason="QA bug T-24: concurrent POST autolabel starts several jobs (TOCTOU)")
 def test_concurrent_starts_create_exactly_one_job(client: TestClient, settings: Settings) -> None:
     dsid = upload(client, images_only_zip(12))
     barrier = threading.Barrier(5)
