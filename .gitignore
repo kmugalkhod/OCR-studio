@@ -1,0 +1,16 @@
+# added by sdlc init
+.venv/
+venv/
+node_modules/
+__pycache__/
+.pytest_cache/
+
+# personal AI-native SDLC settings
+sdlc.yaml
+
+# OCR Studio data and secrets — never commit
+.env
+data/
+frontend/dist/
+*.safetensors
+.sdlc/worktrees/
