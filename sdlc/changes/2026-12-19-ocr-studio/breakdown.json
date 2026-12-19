@@ -1,0 +1,795 @@
+{
+  "epic": {
+    "title": "OCR Studio MVP",
+    "description": "A local-first web app for Apple Silicon Macs, started with `python run.py`, that serves the FastAPI API at /api and the React SPA at / on port 8000. Users create or import document datasets (zip or CORD-v2), run OCR to schema-shaped JSON with a base VLM, Claude or a LoRA-trained run, evaluate models with per-field metrics and exported reports, fine-tune with MLX in a background subprocess with live progress, and auto-label images-only datasets with Claude before human review. The build stays within sdlc/ARCHITECTURE.md and ADR-0001..0008. All tests run with MOCK_MODELS=1 and never import MLX. To keep parallel worktrees file-disjoint, this breakdown departs from plan.md in seven ways, and each must be recorded under plan.md Deviations by the task that introduces it: (1) app, app.core and app.api are implicit namespace packages, and main.py auto-includes every app.api module that exposes `router`. (2) Normalisation and flattening live in core/normalize.py, not schema.py. (3) Each feature module owns its SQL through registry.connect(), so registry.py has no per-feature CRUD. (4) The training-data builder lives in core/training_data.py. (5) The dataset routes are split across api/datasets.py, api/dataset_upload.py, api/samples.py and api/review.py. (6) App.tsx discovers pages with import.meta.glob, and each page exports its route. (7) The single dod.spec.ts becomes one Playwright spec per page, and together these specs cover the AC-15 flow."
+  },
+  "ui": true,
+  "design_reason": "This is a greenfield repo: there is no DESIGN.md, no earlier mockups and no existing UI, so the app shell, the shared components and every page need a new design.",
+  "stories": [
+    {
+      "id": "S1",
+      "title": "Platform and app shell",
+      "description": "A single command starts the app: backend and frontend scaffolds, config, the SQLite registry, the typed API client and the SPA shell with sidebar, top bar, hardware badge and theme toggle (FR-1..FR-3, FR-60, FR-66, FR-67).",
+      "acceptance": [
+        "`python .sdlc/bin/sdlc.py verify` is green (setup, build, test, lint)",
+        "GET /api/health returns 200, and unknown non-API paths return index.html",
+        "The SPA shows a sidebar with Datasets, Label Review, Playground, Train and Evaluate, plus a top bar with the hardware badge and a theme toggle that is persisted"
+      ],
+      "tasks": [
+        {
+          "id": "T1",
+          "title": "Backend skeleton: manifests, config, registry, app factory",
+          "description": "Create backend/requirements.txt and requirements-dev.txt with the pinned ranges from plan.md, plus pyproject.toml (ruff line length 110, py311 target; pytest testpaths and pythonpath=backend). Add config.yaml with every key group from ARCHITECTURE.md (paths, model catalogue, tiers, prices, labelling concurrency, seed, server host and port, upload limit). core/config.py loads config.yaml (overridable with OCR_STUDIO_CONFIG) and .env into typed Pydantic settings and provides mock_mode(). core/registry.py uses sqlite3 with WAL and per-thread connections, creates the 5 tables, their indexes and the data folders on first connect, and exposes connect() and dataset_hash(). No helper updates `split`. main.py provides create_app(): /api/health, TrustedHost and Origin middleware, auto-inclusion of every app.api module that exposes `router`, and SPA static serving with an index.html fallback. tests/conftest.py gives each test a temp config and data dir with MOCK_MODELS=1. Packages are implicit namespace packages. No features.",
+          "files": [
+            "backend/requirements.txt",
+            "backend/requirements-dev.txt",
+            "pyproject.toml",
+            "config.yaml",
+            "backend/app/core/config.py",
+            "backend/app/core/registry.py",
+            "backend/app/main.py",
+            "backend/tests/conftest.py",
+            "backend/tests/test_health.py"
+          ],
+          "acceptance": [
+            "pytest passes test_health: GET /api/health returns 200 and an unknown path returns index.html when dist exists",
+            "The registry creates all 5 tables in a temp data dir",
+            "A request with a bad Host or a foreign Origin is rejected",
+            "ruff is clean"
+          ],
+          "qa": "none",
+          "check": "light",
+          "ui": false,
+          "design": "none",
+          "depends_on": []
+        },
+        {
+          "id": "T2",
+          "title": "Frontend skeleton: Vite + TS + Tailwind + ESLint",
+          "description": "Create package.json with every dependency and devDependency from plan.md and the scripts dev, build (tsc + vite), lint, gen:api (openapi-typescript from http://127.0.0.1:8000/api/openapi.json into src/lib/api-types.ts) and e2e. Add vite.config.ts (proxy /api to 8000, @ alias), tsconfigs, eslint flat config, tailwind config with darkMode 'class', postcss, shadcn components.json, a bare index.html and a main.tsx that mounts an empty root. No styles or pages.",
+          "files": [
+            "frontend/package.json",
+            "frontend/vite.config.ts",
+            "frontend/tsconfig.json",
+            "frontend/tsconfig.node.json",
+            "frontend/eslint.config.js",
+            "frontend/tailwind.config.ts",
+            "frontend/postcss.config.js",
+            "frontend/components.json",
+            "frontend/index.html",
+            "frontend/src/main.tsx"
+          ],
+          "acceptance": [
+            "`npm --prefix frontend run build` succeeds",
+            "`npm --prefix frontend run lint` reports no errors"
+          ],
+          "qa": "none",
+          "check": "light",
+          "ui": false,
+          "design": "none",
+          "depends_on": []
+        },
+        {
+          "id": "T5",
+          "title": "Typed API client, SSE hook and Playwright config",
+          "description": "Add src/lib/api.ts, a typed fetch client that turns error responses into thrown errors carrying the message. Add src/lib/api-types.ts, generated with gen:api against the current backend and committed. Add src/lib/sse.ts, a useEventStream hook that reconnects with Last-Event-ID and closes on terminal status. Add src/lib/utils.ts (cn helper). Add playwright.config.ts with webServer `MOCK_MODELS=1 python run.py --port 8611` on a temp data dir and screenshots saved to e2e/artifacts/, plus e2e/helpers.ts for shared steps such as loading the CORD sample with a small limit.",
+          "files": [
+            "frontend/src/lib/api.ts",
+            "frontend/src/lib/api-types.ts",
+            "frontend/src/lib/sse.ts",
+            "frontend/src/lib/utils.ts",
+            "frontend/playwright.config.ts",
+            "frontend/e2e/helpers.ts"
+          ],
+          "acceptance": [
+            "build and lint pass",
+            "api.ts compiles against the generated types",
+            "The SSE hook passes Last-Event-ID when it reconnects"
+          ],
+          "qa": "none",
+          "check": "light",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T2"
+          ]
+        },
+        {
+          "id": "T7a",
+          "title": "Core shadcn primitives (set 1)",
+          "description": "Add the shadcn/ui primitives button, card, badge, input, label, select, tabs, dialog, table and sonner (Toaster), styled with the design tokens from the approved mockup. All are accessible: visible focus and labelled controls.",
+          "files": [
+            "frontend/src/components/ui/button.tsx",
+            "frontend/src/components/ui/card.tsx",
+            "frontend/src/components/ui/badge.tsx",
+            "frontend/src/components/ui/input.tsx",
+            "frontend/src/components/ui/label.tsx",
+            "frontend/src/components/ui/select.tsx",
+            "frontend/src/components/ui/tabs.tsx",
+            "frontend/src/components/ui/dialog.tsx",
+            "frontend/src/components/ui/table.tsx",
+            "frontend/src/components/ui/sonner.tsx"
+          ],
+          "acceptance": [
+            "build and lint pass",
+            "Every primitive is keyboard reachable with a visible focus ring in both themes"
+          ],
+          "qa": "Once the shell is merged, tab through the shell and dialogs in a browser and confirm that focus is visible and toasts appear in light and dark mode.",
+          "check": "light",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T2"
+          ]
+        },
+        {
+          "id": "T6",
+          "title": "App shell: layout, sidebar, top bar, hardware badge, theme, page discovery",
+          "description": "Add index.css with Tailwind and the design tokens for dark and light themes. App.tsx sets up the QueryClient, the Toaster and the router, and discovers pages with import.meta.glob('./pages/*.tsx'), where each page exports `route`. Add AppShell, Sidebar (5 entries with active state), TopBar, HardwareBadge (chip, memory GB, idle/training from /api/system, with text and not only color), ThemeToggle (persisted in localStorage), and ModelPicker (single or multi select from /api/models, with disabled entries showing their reason). Update main.tsx to render App. Add a Playwright spec for the shell.",
+          "files": [
+            "frontend/src/index.css",
+            "frontend/src/App.tsx",
+            "frontend/src/main.tsx",
+            "frontend/src/components/AppShell.tsx",
+            "frontend/src/components/Sidebar.tsx",
+            "frontend/src/components/TopBar.tsx",
+            "frontend/src/components/HardwareBadge.tsx",
+            "frontend/src/components/ThemeToggle.tsx",
+            "frontend/src/components/ModelPicker.tsx",
+            "frontend/e2e/shell.spec.ts"
+          ],
+          "acceptance": [
+            "The sidebar navigates between the 5 sections",
+            "The hardware badge shows chip, memory and idle",
+            "The theme persists across a reload",
+            "A page dropped into src/pages appears in the router without editing App.tsx",
+            "build and lint pass"
+          ],
+          "qa": "Run `MOCK_MODELS=1 python run.py`, open /, click each sidebar item, check the hardware badge text against GET /api/system, toggle the theme and reload to confirm it persisted, and run e2e/shell.spec.ts.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T2",
+            "T5",
+            "T3",
+            "T7a"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "title": "US1 \u2014 Datasets",
+      "description": "Create a dataset from a zip (images plus optional labels.jsonl, PDFs split into pages) or load the CORD-v2 sample. Includes a schema editor, a validation report, deterministic locked splits and a datasets UI (FR-10..FR-17, FR-50, FR-56, FR-61).",
+      "acceptance": [
+        "A zip with PNG, JPG, a 2-page PDF and one bad row imports with a correct report (AC-1)",
+        "A zip without images/ returns 400 with a clear message (AC-2)",
+        "Splits are a deterministic seeded 80/10/10 and the test split can never change (AC-3, AC-4)",
+        "Load CORD imports official splits from local parquet (AC-5)",
+        "The Datasets page lists cards, uploads by drag-and-drop and shows detail with thumbnails and the report"
+      ],
+      "tasks": [
+        {
+          "id": "T8",
+          "title": "Schema compile and validate",
+          "description": "core/schema.py compiles a JSON schema template (text, number and date leaves; lists of objects as list fields) into a validator. It lists field paths with types (list leaves have type 'list item'), validates a label against the schema and returns error reasons, and validates the template itself for the editor (FR-13).",
+          "files": [
+            "backend/app/core/schema.py",
+            "backend/tests/test_schema.py"
+          ],
+          "acceptance": [
+            "Valid templates compile and invalid templates give clear errors",
+            "The CORD template's field paths and types are listed correctly",
+            "Wrong types, missing fields and extra fields are reported per row"
+          ],
+          "qa": "Covered by pytest. Once T10 is merged, PUT /api/datasets/{id}/schema with a bad template returns 400 with the reason.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T9",
+          "title": "Zip import, PDF pages, splits and upload endpoint",
+          "description": "core/data.py imports a zip safely: sanitised paths, zip-slip and oversized uploads rejected, and 400 when images/ or supported files are missing. It converts each PDF page to <name>_p<N>.png with PyMuPDF, reads labels.jsonl, makes seeded 80/10/10 splits for rows without a split, and for images-only datasets picks the test split as clamp(round(10%\u00b7N), 50, 100) and splits the rest 90/10 (FR-56). Invalid rows are saved flagged and reported (total, per-split counts, invalid rows with row number, image and reason), and the dataset hash is stored. api/dataset_upload.py adds POST /api/datasets (multipart name, zip, optional schema). tests/fixtures/zipfactory.py builds tiny zips in tests.",
+          "files": [
+            "backend/app/core/data.py",
+            "backend/app/api/dataset_upload.py",
+            "backend/tests/fixtures/zipfactory.py",
+            "backend/tests/test_data.py",
+            "backend/tests/test_api_upload.py"
+          ],
+          "acceptance": [
+            "AC-1: the report counts and invalid rows are correct for a PNG/JPG/2-page PDF zip with a bad row",
+            "AC-2: no images/ gives 400 naming images/",
+            "Zip-slip, absolute paths and oversized zips are rejected",
+            "The same seed gives the same splits",
+            "An images-only zip creates unlabeled rows with the FR-56 test-pick sizes"
+          ],
+          "qa": "POST /api/datasets with a crafted zip (PNG, JPG, 2-page PDF, one labels line pointing to a missing image) and check the report. Repeat with a zip containing ../evil.txt, a zip without images/ and an images-only zip of 60 files (test=50).",
+          "check": "deep",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T8"
+          ]
+        },
+        {
+          "id": "T10",
+          "title": "Datasets read and manage API",
+          "description": "api/datasets.py adds GET /api/datasets, GET /api/datasets/{id} (stats, schema, report, % verified per split), GET /api/datasets/{id}/rows (split, status, limit and offset filters), GET /api/datasets/{id}/rows/{row_id}/image (served only from inside the data dir, ids validated), PUT /api/datasets/{id}/schema (validates the template and re-validates every row) and DELETE /api/datasets/{id}. No route changes `split`.",
+          "files": [
+            "backend/app/api/datasets.py",
+            "backend/tests/test_api_datasets.py"
+          ],
+          "acceptance": [
+            "List, detail and rows return the spec'd fields, and filters work",
+            "The image route rejects traversal and unknown ids with 404",
+            "PUT schema re-validates rows and updates the invalid counts",
+            "Delete removes the registry rows and the files"
+          ],
+          "qa": "Seed a dataset, then curl the list, detail, filtered rows, an image (and an id like ../../etc) and PUT schema with valid and invalid templates. Confirm the invalid counts change and that DELETE returns 404 afterwards.",
+          "check": "deep",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T8"
+          ]
+        },
+        {
+          "id": "T11",
+          "title": "CORD-v2 sample import",
+          "description": "core/samples.py reads the local parquet files (image bytes, ground_truth gt_parse) with pyarrow, keeps the official splits and flattens menu[] to {name, count, price}, sub_total to subtotal and tax, and total.total_price to total. A dict-valued menu becomes a one-item list and missing values become null. It falls back to a Hugging Face download when the folder is missing, supports an optional limit, and returns the existing dataset if a CORD dataset already exists. api/samples.py adds POST /api/datasets/sample/cord. The test builds a tiny parquet file at runtime.",
+          "files": [
+            "backend/app/core/samples.py",
+            "backend/app/api/samples.py",
+            "backend/tests/test_samples.py"
+          ],
+          "acceptance": [
+            "AC-5: flattening matches the spec rules on a tiny parquet",
+            "Splits are preserved",
+            "limit is respected",
+            "A re-import returns the same dataset id"
+          ],
+          "qa": "POST /api/datasets/sample/cord?limit=20 twice: the second call returns the same id. GET the dataset and check the per-split counts and that a row's fields have menu/subtotal/tax/total.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T8"
+          ]
+        },
+        {
+          "id": "T12",
+          "title": "Datasets pages: list, upload, schema editor, CORD, detail",
+          "description": "pages/Datasets.tsx shows cards (docs, splits, fields, invalid count, % verified), a 'Load CORD sample' button and empty, loading and error states. UploadDialog takes a name, a dropzone zip and an optional schema, and shows the import report. JsonEditor is CodeMirror with live schema-template validation. pages/DatasetDetail.tsx (route /datasets/:id) has a thumbnail grid, validation report table, split stats and schema. Regenerate api-types.ts. Add a Playwright spec.",
+          "files": [
+            "frontend/src/pages/Datasets.tsx",
+            "frontend/src/pages/DatasetDetail.tsx",
+            "frontend/src/components/UploadDialog.tsx",
+            "frontend/src/components/JsonEditor.tsx",
+            "frontend/src/components/ThumbnailGrid.tsx",
+            "frontend/src/components/ValidationReportTable.tsx",
+            "frontend/src/lib/api-types.ts",
+            "frontend/e2e/datasets.spec.ts"
+          ],
+          "acceptance": [
+            "Load CORD creates a card with correct counts",
+            "Dropping a zip shows the report with invalid rows",
+            "The schema editor flags an invalid template live",
+            "Detail shows thumbnails and the report table",
+            "Empty, skeleton and error states render, and actions toast"
+          ],
+          "qa": "In a browser on MOCK_MODELS=1: start empty and see the empty state, click Load CORD (small limit) and see the card, upload the AC-1 zip through the dialog and read the report, open the detail view and check thumbnails, then type invalid JSON in the schema editor. Run e2e/datasets.spec.ts.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T6",
+            "T7a",
+            "T7b",
+            "T9",
+            "T10",
+            "T11"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S3",
+      "title": "US2 \u2014 OCR Playground",
+      "description": "Run OCR on an image or PDF page with a base VLM, Claude or a trained run, and get schema-shaped JSON with repair, validity, latency and tokens. The Playground has a compare mode (FR-20..FR-24, FR-63).",
+      "acceptance": [
+        "POST /api/ocr returns {fields, raw, valid, errors, latency_ms, tokens, model} for base and claude under mocks (AC-6)",
+        "Fenced JSON is repaired and garbage gives valid:false",
+        "GET /api/models lists base models, Claude (disabled with a reason when unconfigured) and finished runs",
+        "The Playground shows JSON with a valid badge and compares 2\u20133 models"
+      ],
+      "tasks": [
+        {
+          "id": "T14",
+          "title": "Prompt template, JSON repair and model clients",
+          "description": "core/prompting.py holds the single prompt template built from a schema, PROMPT_VERSION, and JSON repair (parse, then strip fences or take the outermost {\u2026}, otherwise invalid). core/baseline.py is the Claude client through the openai SDK (LLM_BASE_URL and LLM_API_KEY) for OCR, schema suggestion and labelling, with backoff on 429 and 5xx. The key is never logged. core/mocks.py has MockPredictor (gold lookup by image content hash from registry rows, perturbed per model id) and MockClaude. core/infer.py has the model-id resolver (config catalogue, 'claude', 'run:<id>'), the predictor protocol, a cache, a lock, and a lazy MLX import stub. Add .env.example.",
+          "files": [
+            "backend/app/core/prompting.py",
+            "backend/app/core/baseline.py",
+            "backend/app/core/mocks.py",
+            "backend/app/core/infer.py",
+            "backend/tests/test_prompting.py",
+            "backend/tests/test_infer.py",
+            ".env.example"
+          ],
+          "acceptance": [
+            "Train and infer get the identical prompt for the same schema",
+            "Repair handles fenced JSON and prose + JSON, and garbage gives invalid",
+            "Under mocks, different model ids give different but deterministic outputs",
+            "No MLX import in tests",
+            "The resolver rejects unknown ids"
+          ],
+          "qa": "Covered by pytest. Once T15 is merged, it is checked through POST /api/ocr.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T15",
+          "title": "MLX predictor and OCR/models API",
+          "description": "Fill in the MLX predictor in core/infer.py: lazy mlx-vlm load of the base model plus an optional adapter, an in-memory cache, one generation at a time, unavailable with a reason on non-Apple Silicon, and 409 during training on small tiers (ADR-0008). Add backend/requirements-mlx.txt. api/ocr.py adds POST /api/ocr (multipart file as an image or the first PDF page, model_id, optional dataset_id for the schema, CORD schema by default). api/models.py adds GET /api/models (catalogue, Claude enabled or disabled with a reason, and finished runs read from the registry).",
+          "files": [
+            "backend/app/core/infer.py",
+            "backend/requirements-mlx.txt",
+            "backend/app/api/ocr.py",
+            "backend/app/api/models.py",
+            "backend/tests/test_api_ocr.py"
+          ],
+          "acceptance": [
+            "OCR returns the full response shape for base and claude under mocks",
+            "A model reply that fails the schema gives valid:false with errors",
+            "A PDF upload uses page 1",
+            "/api/models shows Claude disabled with a reason when env vars are missing",
+            "A finished run is listed as run:<id>"
+          ],
+          "qa": "With MOCK_MODELS=1, curl POST /api/ocr with a CORD image for the base model and for claude, then with a PDF. GET /api/models with and without LLM_* env vars and check the disabled reason.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T14",
+            "T8"
+          ]
+        },
+        {
+          "id": "T7b",
+          "title": "Shared components and primitives (set 2)",
+          "description": "Add the shadcn primitives skeleton, progress, switch, slider and tooltip, plus the shared app components EmptyState, ErrorState (with retry), StatusChip (text and color), JsonViewer (syntax-highlighted, with valid/invalid badge slot) and Dropzone (react-dropzone, keyboard accessible).",
+          "files": [
+            "frontend/src/components/ui/skeleton.tsx",
+            "frontend/src/components/ui/progress.tsx",
+            "frontend/src/components/ui/switch.tsx",
+            "frontend/src/components/ui/slider.tsx",
+            "frontend/src/components/ui/tooltip.tsx",
+            "frontend/src/components/EmptyState.tsx",
+            "frontend/src/components/ErrorState.tsx",
+            "frontend/src/components/StatusChip.tsx",
+            "frontend/src/components/JsonViewer.tsx",
+            "frontend/src/components/Dropzone.tsx"
+          ],
+          "acceptance": [
+            "build and lint pass",
+            "Dropzone works with the keyboard and with drag-and-drop",
+            "StatusChip carries a text label, not only color",
+            "Contrast meets WCAG AA in both themes"
+          ],
+          "qa": "Check on the pages that use them: drop a file on the Playground dropzone and use the keyboard to open the file picker, then see the empty and error states on a page with no data or with the backend stopped.",
+          "check": "light",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T2"
+          ]
+        },
+        {
+          "id": "T16",
+          "title": "Playground page with compare mode",
+          "description": "pages/Playground.tsx has a dropzone on the left, a ModelPicker on top and the result on the right. OcrResultCard shows JsonViewer output, a valid/invalid badge, latency and tokens. A Compare toggle runs 2\u20133 models side by side on the same file. Includes loading, error and empty states, plus toasts. Regenerate api-types.ts. Add a Playwright spec.",
+          "files": [
+            "frontend/src/pages/Playground.tsx",
+            "frontend/src/components/OcrResultCard.tsx",
+            "frontend/src/lib/api-types.ts",
+            "frontend/e2e/playground.spec.ts"
+          ],
+          "acceptance": [
+            "Dropping a CORD image shows JSON with a valid badge, latency and tokens",
+            "Compare with 3 models shows 3 columns",
+            "Disabled models show their reason",
+            "An invalid output shows the raw text with an invalid badge"
+          ],
+          "qa": "In a browser on MOCK_MODELS=1: drop a CORD test image, pick base and see the JSON and badges, turn on Compare with base, claude and a run, and confirm 3 results. Run e2e/playground.spec.ts.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T6",
+            "T7a",
+            "T7b",
+            "T15"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S4",
+      "title": "US3 \u2014 Evaluate",
+      "description": "Evaluate 1\u20133 models on the test split as a background job with SSE progress: per-field and by-type metrics, latency, throughput, cost, deltas, quality gates, worst samples, and an exported report.md and chart.png (FR-30..FR-38, FR-65).",
+      "acceptance": [
+        "The golden fixture is reproduced exactly (AC-7)",
+        "The eval lifecycle create \u2192 SSE \u2192 results \u2192 samples \u2192 report \u2192 chart works (AC-8)",
+        "Gates fail on a missing field and never skip it (AC-9)",
+        "409 when the test split has unverified rows",
+        "The Evaluate page shows the leaderboard with best per column, the chart, the gates banner, worst samples and export"
+      ],
+      "tasks": [
+        {
+          "id": "T4",
+          "title": "Job manager event log, SSE helper and jobs API",
+          "description": "core/jobs.py is the job manager singleton. Jobs are persisted in the jobs table, with an append-only event log per job (seq + Condition, capped while keeping metric and status events), pause and cancel flags, a background-thread runner for eval and labelling jobs, and startup recovery (running \u2192 failed or resumable per ADR-0003), all wired into the main.py lifespan. api/sse.py is a shared SSE generator with replay from Last-Event-ID that ends on terminal status. api/jobs.py adds GET /api/jobs/{id}, GET /api/jobs/{id}/events and POST /api/jobs/{id}/pause|resume|cancel.",
+          "files": [
+            "backend/app/core/jobs.py",
+            "backend/app/api/sse.py",
+            "backend/app/api/jobs.py",
+            "backend/app/main.py",
+            "backend/tests/test_jobs.py"
+          ],
+          "acceptance": [
+            "Replay from seq returns only later events",
+            "The cap keeps status and metric events",
+            "Pause, resume and cancel change state",
+            "Startup recovery follows the rules",
+            "The SSE stream ends on terminal status, within a test timeout"
+          ],
+          "qa": "Start a dummy job in a test or through an eval once T18 is merged. curl -N the events endpoint, reconnect with Last-Event-ID, then pause, resume and cancel and watch the status events.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T17",
+          "title": "Normalisation and metrics with golden fixture",
+          "description": "core/normalize.py handles lowercase, trim, whitespace, currency symbols ($ \u20ac \u00a3 \u00a5 \u20b9 Rp), thousands separators and numeric equality, treats null or empty as no value, and flattens a document to a multiset of (path without index, value). core/evaluate.py computes per-field TP, P, R and F1 (0 when undefined, with counts), micro-F1, by-type grouping (given a field\u2192type map), P95 latency, throughput, the cost formulas, deltas and gates (a missing field is a failure). The fixture of 10 hand-computed pairs is written first, by hand.",
+          "files": [
+            "backend/app/core/normalize.py",
+            "backend/app/core/evaluate.py",
+            "backend/tests/fixtures/golden_metrics.json",
+            "backend/tests/test_normalize.py",
+            "backend/tests/test_metrics.py"
+          ],
+          "acceptance": [
+            "The golden fixture is reproduced exactly",
+            "List order does not matter",
+            "'1,000.00' == 1000",
+            "The local and Claude cost formulas match the spec",
+            "A gate with a missing field fails with a reason"
+          ],
+          "qa": "Covered by pytest (golden fixture). Once T18 is merged, cross-check one model's micro-F1 from GET /api/evals/{id}.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T18",
+          "title": "Eval job, reports, evals API and CLI eval",
+          "description": "Extend core/evaluate.py with the eval job: it runs the predictors on the valid test rows, streams {done, total, model}, and writes metrics.json, predictions.jsonl, report.md (leaderboard, per-field table for every schema field, deltas, gates) and chart.png (matplotlib) to data/reports/<id>/. It stores the seed and dataset hash. It refuses with 409 and the count when there are unverified test rows or no valid rows. api/evals.py adds POST, GET list, GET {id}, events, samples?sort=worst&limit, report and chart.png. cli.py adds `eval --dataset --models [--limit]`, which prints the leaderboard.",
+          "files": [
+            "backend/app/core/evaluate.py",
+            "backend/app/api/evals.py",
+            "backend/app/cli.py",
+            "backend/tests/test_api_evals.py",
+            "backend/tests/test_cli.py"
+          ],
+          "acceptance": [
+            "The lifecycle test reads SSE to completion, and all 4 report files exist",
+            "Worst samples are sorted by F1",
+            "409 on unverified test rows",
+            "Gates evaluated when a run is included",
+            "The CLI prints the leaderboard"
+          ],
+          "qa": "With MOCK_MODELS=1, load CORD (limit 20), POST /api/evals with base and claude, curl -N the events, then GET the results, samples, report download and chart.png. Mark a test row unverified and confirm the 409. Run `python -m app.cli eval --dataset cord --models base,claude --limit 5`.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T17",
+            "T14",
+            "T4",
+            "T8"
+          ]
+        },
+        {
+          "id": "T19",
+          "title": "Evaluate page",
+          "description": "pages/Evaluate.tsx has a dataset picker and a picker for up to 3 models, and runs the eval with SSE progress. Leaderboard shows micro-F1, valid %, mean and P95 latency, throughput, cost/1k and \u0394 columns, with the best value per column highlighted by more than color. FieldF1Chart is a Recharts grouped bar chart with a 'By field type' tab. GatesBanner shows the gate result. Worst samples show the image plus a JsonDiff of gold vs prediction. Export downloads report.md and links chart.png. Regenerate api-types.ts. Add a Playwright spec.",
+          "files": [
+            "frontend/src/pages/Evaluate.tsx",
+            "frontend/src/components/Leaderboard.tsx",
+            "frontend/src/components/FieldF1Chart.tsx",
+            "frontend/src/components/GatesBanner.tsx",
+            "frontend/src/components/JsonDiff.tsx",
+            "frontend/src/lib/api-types.ts",
+            "frontend/e2e/evaluate.spec.ts"
+          ],
+          "acceptance": [
+            "The progress bar advances live",
+            "The leaderboard and chart render with the best per column marked",
+            "The by-type tab works",
+            "The gates banner shows reasons on failure",
+            "5 worst samples show diffs",
+            "Export downloads report.md"
+          ],
+          "qa": "In a browser on MOCK_MODELS=1 with CORD loaded: pick base, claude and a run, click Run, watch progress, check the leaderboard against GET /api/evals/{id}, switch tabs, expand a worst sample and click Export. Run e2e/evaluate.spec.ts, which saves screenshots.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T6",
+            "T7a",
+            "T7b",
+            "T18"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S5",
+      "title": "US4 \u2014 Train",
+      "description": "Hardware-aware LoRA fine-tuning in a background subprocess under caffeinate, one run at a time with a queue, live loss over SSE, cancel and restart recovery. Runs become selectable models. Includes the smoke CLI and the README (FR-5, FR-40..FR-45, FR-57, FR-64, FR-38 smoke).",
+      "acceptance": [
+        "The tier is picked correctly at 15/16/24/48 GB and on Intel (AC-10)",
+        "A run streams decreasing loss, writes its run files and appears in /api/models (AC-11)",
+        "A second run queues, and cancel kills the worker",
+        "Training data never contains test rows",
+        "The Train page shows the tier, the form, the live loss chart, the logs and the runs table"
+      ],
+      "tasks": [
+        {
+          "id": "T3",
+          "title": "Hardware detection, system API and run.py",
+          "description": "core/hardware.py probes the chip (sysctl), memory, Apple Silicon and Metal, and picks the tier from config (FR-40). api/system.py adds GET /api/system: chip, memory GB, Apple Silicon, Metal, tier and its defaults, baseline configured, mock mode, and busy (training when a training job is running in the registry). run.py builds frontend/dist when missing (npm install and build), then starts uvicorn on config host:port with --port override.",
+          "files": [
+            "run.py",
+            "backend/app/core/hardware.py",
+            "backend/app/api/system.py",
+            "backend/tests/test_hardware.py",
+            "backend/tests/test_api_system.py"
+          ],
+          "acceptance": [
+            "AC-10 tier choice at 15/16/24/48 GB and Intel",
+            "/api/system returns every FR-5 field and never the API key",
+            "`python run.py --port 8611` serves /api/health and /"
+          ],
+          "qa": "Run `MOCK_MODELS=1 python run.py`, GET /api/system and check the fields against the machine, and confirm no key appears in the output. Open / in a browser.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T20",
+          "title": "Trainer interface, MockTrainer, MLXTrainer and train worker",
+          "description": "core/trainer.py has the Trainer protocol (prepare, train, cancel), MockTrainer (decreasing loss, dummy adapter), MLXTrainer (mlx-vlm LoRA wrapper with an assistant-only loss mask, lazy import) and get_trainer(backend, mock). train_worker.py is `python -m app.train_worker --run-dir \u2026 [--mock]`. It emits JSON-lines events (log, step, epoch, train_loss, val_loss, progress, eta, status, download), keeps the best adapter by val loss, writes config.json, metrics.json and train.log, and classifies errors (OOM, not Apple Silicon, download failure).",
+          "files": [
+            "backend/app/core/trainer.py",
+            "backend/app/train_worker.py",
+            "backend/tests/test_trainer.py"
+          ],
+          "acceptance": [
+            "The mock worker run as a subprocess emits valid JSON lines with decreasing loss and writes adapters.safetensors, config.json, metrics.json and train.log",
+            "Errors are classified",
+            "No MLX import under mock"
+          ],
+          "qa": "Covered by pytest, which runs the mock worker as a real subprocess. Once T21 is merged, it is checked through the runs API.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T1"
+          ]
+        },
+        {
+          "id": "T21",
+          "title": "Training queue, data builder and runs API",
+          "description": "core/training_data.py builds the train and val chat-format JSONL with the shared prompt template from valid labelled train and val rows. It asserts that no test row is read. Extend core/jobs.py with a FIFO single-slot training queue: spawn the worker in a new process group under `caffeinate -i` on macOS, parse stdout and re-broadcast events, cancel by killing the group, recover on startup, and kill the worker on shutdown. api/runs.py adds POST /api/runs (tier defaults; refused when not Apple Silicon unless mock mode, or when the test split is not 100% verified per FR-57), GET list, GET {id}, events and cancel.",
+          "files": [
+            "backend/app/core/training_data.py",
+            "backend/app/core/jobs.py",
+            "backend/app/api/runs.py",
+            "backend/tests/test_training_data.py",
+            "backend/tests/test_api_runs.py"
+          ],
+          "acceptance": [
+            "Run create \u2192 SSE metrics \u2192 done \u2192 files exist \u2192 listed as a model",
+            "A second run stays queued until the first finishes",
+            "Cancel kills the subprocess and sets cancelled",
+            "Restart marks an orphaned run failed",
+            "The builder raises if a test row is passed",
+            "An unverified test split gives 409"
+          ],
+          "qa": "With MOCK_MODELS=1 and CORD loaded, POST /api/runs twice: the second is queued. curl -N events on the first, cancel the second, and check data/runs/<id>/ files and GET /api/models. Restart the server during a run and confirm the run shows failed with a reason.",
+          "check": "deep",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T20",
+            "T4",
+            "T14"
+          ]
+        },
+        {
+          "id": "T22",
+          "title": "Train page",
+          "description": "pages/Train.tsx has a TierCard (from /api/system) and a HyperparamForm with tier defaults and editable fields. Start is disabled with a visible reason when not on Apple Silicon or when the test split is unverified. The live run view has a progress bar, ETA, LossChart (Recharts train and val lines), LogConsole (streaming, auto-scroll) and cancel. RunsTable shows status chips. Regenerate api-types.ts. Add a Playwright spec.",
+          "files": [
+            "frontend/src/pages/Train.tsx",
+            "frontend/src/components/TierCard.tsx",
+            "frontend/src/components/HyperparamForm.tsx",
+            "frontend/src/components/LossChart.tsx",
+            "frontend/src/components/LogConsole.tsx",
+            "frontend/src/components/RunsTable.tsx",
+            "frontend/src/lib/api-types.ts",
+            "frontend/e2e/train.spec.ts"
+          ],
+          "acceptance": [
+            "The tier card matches /api/system",
+            "Starting a run shows the loss chart updating and logs streaming",
+            "Cancel works",
+            "The runs table shows status chips with text",
+            "The disabled reason is shown when blocked"
+          ],
+          "qa": "In a browser on MOCK_MODELS=1 with CORD loaded: check the tier card, edit epochs, Start, watch the loss chart and logs update, cancel a second queued run, and confirm the runs table statuses. Run e2e/train.spec.ts.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T6",
+            "T7a",
+            "T7b",
+            "T21",
+            "T3"
+          ]
+        },
+        {
+          "id": "T23",
+          "title": "Smoke CLI, Makefile and README",
+          "description": "Add `python -m app.cli smoke` (20 CORD test docs with base, Claude and a 1-epoch run, mock-aware) to cli.py. The Makefile has smoke, e2e and dev targets. README.md covers setup (including the optional requirements-mlx.txt), memory tiers, a 5-minute CORD quickstart, a screenshots placeholder and a Results section.",
+          "files": [
+            "backend/app/cli.py",
+            "Makefile",
+            "README.md"
+          ],
+          "acceptance": [
+            "`MOCK_MODELS=1 python -m app.cli smoke` completes and prints a leaderboard",
+            "`make dev` and `make e2e` targets exist",
+            "The README quickstart steps work as written"
+          ],
+          "qa": "Run `MOCK_MODELS=1 python -m app.cli smoke`, then follow the README quickstart on a clean data dir.",
+          "check": "light",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T18",
+            "T21"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S6",
+      "title": "US5 \u2014 Auto-label and review",
+      "description": "Claude suggests a schema and auto-labels images-only datasets with a cost estimate and a double pass that flags low-confidence fields. The job is pausable and resumable. Humans review in a split view with keyboard shortcuts, and teacher accuracy is measured against human labels (FR-51..FR-58, FR-62).",
+      "acceptance": [
+        "Estimate \u2192 job \u2192 SSE \u2192 pause/resume \u2192 rows flagged and never relabelled (AC-12)",
+        "PATCH accept and edit set verified and source correctly, and the review queue is ordered low-confidence first with test first (AC-13)",
+        "Teacher accuracy is reported without overwriting human labels",
+        "The Label Review page labels, reviews with shortcuts and shows % verified per split"
+      ],
+      "tasks": [
+        {
+          "id": "T24",
+          "title": "Auto-label engine, schema suggestion and API",
+          "description": "core/autolabel.py suggests a schema from 5 sample images through Claude. The estimate covers docs, tokens, cost and minutes, counts only rows that still need labels, and is \u00d72 for the double pass. The job uses a bounded pool (concurrency from config), backoff on 429/5xx, skips a row after 3 failures, and allows one repair retry. Each row is labelled twice (temperature 0 and 0.7) and fields that differ after normalisation are flagged low_confidence. Rows are saved with source claude, verified false, model, tokens and cost. The job is resumable and never relabels finished rows, and it reports cost so far in events. When human labels exist, Claude labels are stored in claude_fields_json and teacher accuracy (P/R/F1 per field) is computed. api/autolabel.py adds POST schema/suggest, POST autolabel/estimate, POST autolabel and GET teacher-accuracy.",
+          "files": [
+            "backend/app/core/autolabel.py",
+            "backend/app/api/autolabel.py",
+            "backend/tests/test_autolabel.py",
+            "backend/tests/test_api_autolabel.py"
+          ],
+          "acceptance": [
+            "The estimate matches config prices \u00d72 and ignores labelled rows",
+            "The job flags differing fields",
+            "Pause then resume does not relabel finished rows",
+            "A restart resumes the job",
+            "Human labels are never overwritten",
+            "Teacher accuracy is returned",
+            "API keys never appear in responses or logs"
+          ],
+          "qa": "With MOCK_MODELS=1, upload an images-only zip, POST schema/suggest and save it, POST estimate and check the math, start autolabel, curl -N the job events, pause and resume, and confirm the row count labelled equals N with none labelled twice. Repeat on CORD and GET teacher-accuracy.",
+          "check": "deep",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T14",
+            "T4",
+            "T17",
+            "T8"
+          ]
+        },
+        {
+          "id": "T25",
+          "title": "Row review API: PATCH row and review queue",
+          "description": "api/review.py adds PATCH /api/datasets/{id}/rows/{row_id} {fields?, verified?}. Accepting sets verified true. Editing re-validates the fields and sets verified true and source human. The split can never change. It also adds GET /api/datasets/{id}/review-queue?split=, which returns unverified rows with the most flagged fields first, test split first by default.",
+          "files": [
+            "backend/app/api/review.py",
+            "backend/tests/test_api_review.py"
+          ],
+          "acceptance": [
+            "Accept sets verified",
+            "An edit sets source human and re-validates, and invalid fields give 422 or a flagged row",
+            "A split in the payload is ignored or rejected",
+            "The queue order matches the spec"
+          ],
+          "qa": "Seed flagged Claude rows, GET review-queue and check the order, PATCH accept one and edit another, and confirm the source and verified fields. Send a payload with split:'train' on a test row and confirm the split is unchanged.",
+          "check": "normal",
+          "ui": false,
+          "design": "none",
+          "depends_on": [
+            "T8"
+          ]
+        },
+        {
+          "id": "T26",
+          "title": "Label Review page",
+          "description": "pages/LabelReview.tsx has a dataset and split picker and % verified per split. AutoLabelPanel covers suggest schema, estimate, confirm, and a progress bar with pause, resume, cancel and cost so far over SSE. The split view puts ImageViewer (zoom and pan) on the left and FieldForm (editable fields with low-confidence fields highlighted by more than color) on the right. Keys: Enter accepts, E edits, \u2192 and \u2190 move to the next and previous row. Regenerate api-types.ts. Add a Playwright spec.",
+          "files": [
+            "frontend/src/pages/LabelReview.tsx",
+            "frontend/src/components/AutoLabelPanel.tsx",
+            "frontend/src/components/ImageViewer.tsx",
+            "frontend/src/components/FieldForm.tsx",
+            "frontend/src/lib/api-types.ts",
+            "frontend/e2e/label-review.spec.ts"
+          ],
+          "acceptance": [
+            "The auto-label flow runs from the panel with live progress and cost",
+            "Pause and resume work",
+            "Flagged fields are highlighted",
+            "Enter, E and the arrow keys work",
+            "% verified updates after accepting"
+          ],
+          "qa": "In a browser on MOCK_MODELS=1: upload an images-only zip, suggest and save the schema, estimate, start, pause and resume, then review rows with the keyboard only (Enter, E, arrows) and confirm % verified for the test split reaches 100%. Run e2e/label-review.spec.ts.",
+          "check": "normal",
+          "ui": true,
+          "design": "new",
+          "depends_on": [
+            "T6",
+            "T7a",
+            "T7b",
+            "T24",
+            "T25"
+          ]
+        }
+      ]
+    }
+  ]
+}
