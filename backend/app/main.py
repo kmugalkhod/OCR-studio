@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import pkgutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -101,5 +102,6 @@ def create_app(settings: Settings | None = None, static_dir: Path | None = None)
         return {"status": "ok", "mock": mock_mode()}
 
     _include_api_routers(app)
-    _mount_spa(app, static_dir or DEFAULT_STATIC_DIR)
+    env_static = os.environ.get("OCR_STUDIO_STATIC_DIR")  # tests and packaging can point elsewhere
+    _mount_spa(app, static_dir or (Path(env_static) if env_static else DEFAULT_STATIC_DIR))
     return app
