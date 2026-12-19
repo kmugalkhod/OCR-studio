@@ -111,13 +111,11 @@ def test_bad_schema_form_field(client: TestClient) -> None:
     assert r.status_code == 400 and "money" in r.json()["detail"]
 
 
-@pytest.mark.xfail(strict=True, reason="QA nit T-7: whitespace-only name creates a dataset named ''")
 def test_blank_name_rejected(client: TestClient) -> None:
     r = upload(client, ac1_zip(), name="   ")
     assert r.status_code in (400, 422), r.text
 
 
-@pytest.mark.xfail(strict=True, reason="QA bug T-7: label path normalised after lookup; valid label lost")
 @pytest.mark.parametrize(
     "lines",
     [
@@ -340,3 +338,60 @@ def test_schema_cord_paths_and_errors() -> None:
         with pytest.raises(SchemaError):
             compile_schema(bad)
     assert c.validate([]) and c.validate(None)
+
+
+# ------------------------------------------------------------------ T-7 re-check after 56b31fd
+
+
+@pytest.mark.parametrize(
+    "ref", ["/images/a.png", "/a.png", "C:/a.png", "..\\a.png", "images/../a.png", "sub/../../a.png", "images", "./"]
+)
+def test_unsafe_label_refs_reported_and_present_image_kept(client: TestClient, ref: str) -> None:
+    lines = [{"image": "a.png", "fields": cord_fields("1")}, {"image": ref, "fields": cord_fields("2")}]
+    r = upload(client, make_zip({"images/a.png": png_bytes(), "labels.jsonl": labels_jsonl(lines)}))
+    assert r.status_code == 201, r.text
+    rep = r.json()["report"]
+    assert rep["total"] == 1 and rep["labeled"] == 1
+    assert [e["row"] for e in rep["invalid"]] == [2]
+    rows = client.get(f"/api/datasets/{r.json()['dataset']['id']}/rows").json()["items"]
+    assert [(x["image"], x["status"], x["fields"]["total"]) for x in rows] == [("a.png", "labeled", "1")]
+
+
+@pytest.mark.parametrize("ref", ["./a.png", "images/a.png", "images/./a.png", "images\\a.png", "images//a.png"])
+def test_equivalent_refs_are_duplicates_not_overwrites(client: TestClient, ref: str) -> None:
+    lines = [{"image": "a.png", "fields": cord_fields("1")}, {"image": ref, "fields": cord_fields("2")}]
+    r = upload(client, make_zip({"images/a.png": png_bytes(), "labels.jsonl": labels_jsonl(lines)}))
+    rep = r.json()["report"]
+    assert rep["total"] == 1 and rep["labeled"] == 1
+    assert rep["invalid"] == [{"row": 2, "image": "a.png", "reason": "duplicate label for this image"}]
+
+
+def test_nested_folder_and_pdf_page_refs(client: TestClient) -> None:
+    blob = make_zip(
+        {
+            "images/sub/c.png": png_bytes(),
+            "images/doc.pdf": pdf_bytes(2),
+            "labels.jsonl": labels_jsonl(
+                [
+                    {"image": "images/sub/c.png", "fields": cord_fields("1")},
+                    {"image": "./doc_p2.png", "fields": cord_fields("2")},
+                    {"image": "doc.pdf", "fields": cord_fields("3")},
+                ]
+            ),
+        }
+    )
+    rep = upload(client, blob).json()["report"]
+    assert rep["total"] == 3 and rep["labeled"] == 2 and rep["unlabeled"] == 1
+    assert [e["row"] for e in rep["invalid"]] == [3] and "2-page PDF" in rep["invalid"][0]["reason"]
+
+
+@pytest.mark.parametrize("name", ["", "   ", "\t\n"])
+def test_blank_names_400_and_nothing_saved(client: TestClient, settings: Settings, name: str) -> None:
+    r = upload(client, ac1_zip(), name=name)
+    assert r.status_code in (400, 422)
+    assert client.get("/api/datasets").json() == []
+    assert not any(Path(settings.paths.datasets).glob("*")) if Path(settings.paths.datasets).exists() else True
+
+
+def test_name_is_trimmed(client: TestClient) -> None:
+    assert upload(client, ac1_zip(), name="  receipts  ").json()["dataset"]["name"] == "receipts"
