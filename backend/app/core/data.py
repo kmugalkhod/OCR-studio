@@ -431,7 +431,17 @@ def _rows_from_labels(
         if not isinstance(obj, dict) or not isinstance(obj.get("image"), str) or not obj["image"].strip():
             bad_lines.append({"row": lineno, "image": None, "reason": 'line needs an "image" string'})
             continue
-        image = obj["image"].strip().replace("\\", "/").removeprefix("./").removeprefix("images/")
+        raw_image = obj["image"].strip()
+        image = normalise_label_image(raw_image)
+        if image is None:
+            bad_lines.append(
+                {
+                    "row": lineno,
+                    "image": raw_image,
+                    "reason": "unsafe image path: use a path relative to images/, without '..'",
+                }
+            )
+            continue
         if image in pdf_pages:
             pages = pdf_pages[image]
             if len(pages) != 1:
@@ -451,9 +461,8 @@ def _rows_from_labels(
         fields = obj.get("fields")
         if "fields" in obj:
             label_values.append(fields)
-        safe = _safe_label_image(image)
-        rows[safe] = PendingRow(
-            image=safe,
+        rows[image] = PendingRow(
+            image=image,
             fields=fields,
             split=normalise_split(obj.get("split")),
             line=lineno,
@@ -466,10 +475,22 @@ def _rows_from_labels(
     return list(rows.values()), bad_lines, label_values
 
 
-def _safe_label_image(image: str) -> str:
-    """A label's image name is only stored, never opened, but keep it a plain relative path."""
-    parts = [p for p in image.split("/") if p not in ("", ".", "..")]
-    return "/".join(parts) or "_"
+def normalise_label_image(raw: str) -> str | None:
+    """A labels.jsonl image reference as a path relative to images/, or None when it is unsafe.
+
+    `a.png`, `./a.png`, `images/a.png` and `images/./a.png` all name `a.png`. Absolute paths and any `..`
+    component are rejected. The same normalised name is used for the PDF lookup, the duplicate check and
+    the existence check, so a reference can never point at a different row than the one it labels.
+    """
+    path = raw.strip().replace("\\", "/")
+    if path.startswith("/") or re.match(r"^[A-Za-z]:", path):
+        return None
+    parts = [p for p in path.split("/") if p not in ("", ".")]
+    if parts and parts[0] == "images":
+        parts = parts[1:]
+    if not parts or ".." in parts:
+        return None
+    return "/".join(parts)
 
 
 # --------------------------------------------------------------------------------------------- read

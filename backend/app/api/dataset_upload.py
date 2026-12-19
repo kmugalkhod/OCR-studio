@@ -41,6 +41,9 @@ async def upload_dataset(
     too big.
     """
     settings = request.app.state.settings
+    name = name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="name must not be blank")
     template = _parse_schema(schema)
     limit = settings.limits.max_upload_mb * 1024 * 1024
     with tempfile.TemporaryDirectory(prefix="upload-", dir=Path(settings.paths.data_root)) as tmp:
@@ -55,7 +58,7 @@ async def upload_dataset(
                     )
                 out.write(chunk)
         try:
-            result = await run_in_threadpool(data.import_zip, settings, target, name.strip(), template)
+            result = await run_in_threadpool(data.import_zip, settings, target, name, template)
         except SchemaError as exc:
             raise HTTPException(status_code=400, detail=f"Invalid schema: {exc}") from exc
         except data.DatasetImportError as exc:

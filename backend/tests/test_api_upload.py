@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from fastapi.testclient import TestClient
-from fixtures.zipfactory import ac1_zip, images_only_zip, make_zip, png_bytes
+from fixtures.zipfactory import ac1_zip, cord_fields, images_only_zip, labels_jsonl, make_zip, png_bytes
 
 from app.core.schema import DEFAULT_CORD_SCHEMA
 
@@ -65,3 +66,68 @@ def test_oversized_upload_is_413(client: TestClient) -> None:
 
 def test_missing_fields_are_422(client: TestClient) -> None:
     assert client.post("/api/datasets", data={"name": "x"}).status_code == 422
+
+
+def _a_png_rows(client: TestClient, lines: list) -> tuple[list[dict], dict]:
+    res = _upload(
+        client,
+        make_zip({"images/a.png": png_bytes(), "labels.jsonl": labels_jsonl(lines)}),
+        schema=DEFAULT_CORD_SCHEMA,
+    )
+    assert res.status_code == 201, res.text
+    dsid = res.json()["dataset"]["id"]
+    rows = client.get(f"/api/datasets/{dsid}/rows").json()["items"]
+    return rows, res.json()["report"]
+
+
+def test_traversal_label_does_not_drop_the_valid_label(client: TestClient) -> None:
+    # QA T-7 bug: line 2 used to overwrite line 1 and mark the present image as missing.
+    rows, report = _a_png_rows(
+        client,
+        [{"image": "a.png", "fields": cord_fields("1")}, {"image": "../a.png", "fields": cord_fields("2")}],
+    )
+    assert len(rows) == 1
+    row = rows[0]
+    assert row["image"] == "a.png" and row["status"] == "labeled" and row["fields"]["total"] == "1"
+    assert report["invalid"] == [
+        {
+            "row": 2,
+            "image": "../a.png",
+            "reason": "unsafe image path: use a path relative to images/, without '..'",
+        }
+    ]
+
+
+@pytest.mark.parametrize("ref", ["images/./a.png", "./a.png", "images/a.png", "images\\a.png", "a.png "])
+def test_equivalent_label_paths_label_the_present_image(client: TestClient, ref: str) -> None:
+    rows, report = _a_png_rows(client, [{"image": ref, "fields": cord_fields("1")}])
+    assert [(r["image"], r["status"], r["fields"]["total"]) for r in rows] == [("a.png", "labeled", "1")]
+    assert report["invalid"] == []
+
+
+def test_absolute_label_path_is_reported_not_duplicated(client: TestClient) -> None:
+    rows, report = _a_png_rows(client, [{"image": "/images/a.png", "fields": cord_fields("1")}])
+    assert [(r["image"], r["status"]) for r in rows] == [("a.png", "unlabeled")]
+    assert [(e["row"], e["image"]) for e in report["invalid"]] == [(1, "/images/a.png")]
+
+
+def test_second_label_for_same_image_via_other_spelling_is_a_duplicate(client: TestClient) -> None:
+    rows, report = _a_png_rows(
+        client,
+        [
+            {"image": "a.png", "fields": cord_fields("1")},
+            {"image": "images/a.png", "fields": cord_fields("2")},
+        ],
+    )
+    assert [(r["status"], r["fields"]["total"]) for r in rows] == [("labeled", "1")]
+    assert report["invalid"] == [{"row": 2, "image": "a.png", "reason": "duplicate label for this image"}]
+
+
+@pytest.mark.parametrize("name", ["", "   "])
+def test_blank_name_is_rejected(client: TestClient, name: str) -> None:
+    assert _upload(client, ac1_zip(), name=name).status_code in (400, 422)
+
+
+def test_name_is_trimmed(client: TestClient) -> None:
+    res = _upload(client, ac1_zip(), name="  receipts  ")
+    assert res.json()["dataset"]["name"] == "receipts"

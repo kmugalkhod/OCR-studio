@@ -234,3 +234,25 @@ def test_label_for_multipage_pdf_name_is_reported(settings: Settings, tmp_path: 
     report = data.import_zip(settings, z, "x", DEFAULT_CORD_SCHEMA).report
     assert report["total"] == 2 and report["unlabeled"] == 2
     assert "2-page PDF" in report["invalid"][0]["reason"]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("a.png", "a.png"),
+        ("./a.png", "a.png"),
+        ("images/a.png", "a.png"),
+        ("images/./a.png", "a.png"),
+        ("images\\sub\\b.png", "sub/b.png"),
+        ("  a.png ", "a.png"),
+        ("../a.png", None),
+        ("images/../a.png", None),
+        ("sub/../../a.png", None),
+        ("/images/a.png", None),
+        ("C:/a.png", None),
+        ("images/", None),
+        ("", None),
+    ],
+)
+def test_normalise_label_image(raw: str, expected: str | None) -> None:
+    assert data.normalise_label_image(raw) == expected
