@@ -31,6 +31,7 @@ class OriginCheckMiddleware(BaseHTTPMiddleware):
         self.dev_origin = dev_origin.rstrip("/") if dev_origin else None
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        """Return 403 for a foreign Origin on POST/PUT/PATCH/DELETE."""
         origin = request.headers.get("origin")
         if request.method not in SAFE_METHODS and origin is not None:
             own = f"{request.url.scheme}://{request.headers.get('host', '')}"
@@ -62,6 +63,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str) -> FileResponse:
+        """Serve a built file, or index.html so client-side routes work on reload."""
         if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
         candidate = (root / full_path).resolve()
@@ -71,6 +73,7 @@ def _mount_spa(app: FastAPI, static_dir: Path) -> None:
 
 
 def create_app(settings: Settings | None = None, static_dir: Path | None = None) -> FastAPI:
+    """Build the FastAPI app. `static_dir` defaults to frontend/dist; tests pass a temp folder."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -94,6 +97,7 @@ def create_app(settings: Settings | None = None, static_dir: Path | None = None)
 
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, object]:
+        """Liveness check; also reports whether mock mode is on."""
         return {"status": "ok", "mock": mock_mode()}
 
     _include_api_routers(app)

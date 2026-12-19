@@ -136,10 +136,12 @@ class Settings(BaseModel):
     config_path: Path
 
     def model_by_id(self, model_id: str) -> ModelEntry | None:
+        """Return the catalogue entry with this id, or None."""
         return next((m for m in self.models if m.id == model_id), None)
 
 
 def config_path() -> Path:
+    """Path of config.yaml: OCR_STUDIO_CONFIG when set, else the repo root copy."""
     override = os.environ.get("OCR_STUDIO_CONFIG")
     return Path(override).expanduser().resolve() if override else DEFAULT_CONFIG
 
@@ -173,6 +175,7 @@ def load_settings(path: Path | None = None) -> Settings:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
+    """Process-wide cached settings."""
     return load_settings()
 
 
