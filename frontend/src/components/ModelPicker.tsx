@@ -110,17 +110,16 @@ export function ModelPicker({ label, showLabel = false, mode, value, onChange, m
                 disabled && 'cursor-not-allowed border-dashed opacity-[0.62] hover:bg-card',
               )}
             >
-              {mode === 'multi' && (
-                <span
-                  className={cn(
-                    'grid size-3.5 place-items-center rounded-[4px] border-[1.5px] border-input',
-                    selected && 'border-primary bg-primary text-primary-foreground',
-                  )}
-                  aria-hidden="true"
-                >
-                  {selected && <Check className="size-2.5" strokeWidth={3} />}
-                </span>
-              )}
+              <span
+                className={cn(
+                  'grid size-3.5 place-items-center border-[1.5px] border-input',
+                  mode === 'single' ? 'rounded-full' : 'rounded-[4px]',
+                  selected && 'border-primary bg-primary text-primary-foreground',
+                )}
+                aria-hidden="true"
+              >
+                {selected && <Check className="size-2.5" strokeWidth={3} />}
+              </span>
               <span className={cn('inline-block size-2 rounded-[2px]', SERIES[model.kind])} aria-hidden="true" />
               {model.label}
             </button>
