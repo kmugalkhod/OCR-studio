@@ -200,7 +200,7 @@
 
 /* Toasts sit above the mobile tab bar (DESIGN.md → Toast). */
 @media (max-width: 700px) {
-  .ocr-toaster[data-y-position='bottom'] {
+  [data-sonner-toaster][data-y-position='bottom'] {
     bottom: 76px !important;
   }
 }
