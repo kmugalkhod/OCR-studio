@@ -2,7 +2,8 @@
 
 normalize_value: lowercase, trim, collapse whitespace, strip currency symbols ($ € £ ¥ ₹ Rp) and thousands
 separators, and render anything that parses as a number canonically, so "1,000.00", "Rp 1,000" and 1000 all
-become "1000". None and empty strings mean "no value".
+become "1000". Dot thousands ("60.000", "Rp 1.000.000") are read as thousands too. None and empty strings
+mean "no value".
 
 flatten: a document becomes a multiset of (field path without list indexes, normalised value), so list order
 does not matter and duplicates count.
@@ -23,7 +24,9 @@ _BARE_CURRENCY = frozenset({"rp", "rp."})  # a currency with no amount is no val
 # 1,234,567.89 | 1 234 567.89 | 1234567.89 | .5 ; optional sign
 _COMMA_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
 _SPACE_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?: \d{3})+(?:\.\d+)?$")
-_DOT_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?:\.\d{3}){2,}$")  # 1.234.567 (two or more groups)
+# 60.000 | 1.234.567: dot thousands, as printed on Indonesian (CORD) receipts. A single dot followed by exactly
+# three digits is read as thousands, not a decimal; "0.500" (leading zero) and "12.50" stay decimals.
+_DOT_THOUSANDS = re.compile(r"^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$")
 _PLAIN_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
 
 
