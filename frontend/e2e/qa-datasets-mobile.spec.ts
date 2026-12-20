@@ -11,8 +11,6 @@ for (const theme of ['light', 'dark'] as const) {
   })
 
   test(`dataset detail has no horizontal scroll at 390px (${theme})`, async ({ page, request }) => {
-    // Known bug (QA T-10): the rows card (thumbnail grid + split tabs + filter) is ~500px wide at 390px.
-    test.fail(true, 'QA bug T-10: dataset detail overflows horizontally at 390px')
     const list = (await (await request.get('/api/datasets')).json()) as { id: string; total: number }[]
     const target = list.find((d) => d.total > 0)
     test.skip(!target, 'needs a dataset with rows')

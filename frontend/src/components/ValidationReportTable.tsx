@@ -19,8 +19,8 @@ export interface SplitStat {
   verified_pct?: number
 }
 
-const TH = 'h-9 border-b border-border px-4 text-left text-xs font-medium text-muted-foreground whitespace-nowrap'
-const TD = 'border-b border-border px-4 py-2.5 align-top text-sm'
+const TH = 'h-9 border-b border-border px-4 max-[700px]:px-2.5 text-left text-xs font-medium text-muted-foreground whitespace-nowrap'
+const TD = 'border-b border-border px-4 py-2.5 max-[700px]:px-2.5 max-[700px]:py-[9px] align-top text-sm'
 const N = 'text-right tabular-nums'
 
 /** Invalid rows of an import report: row number, image, reason and split. Invalid rows never block saving. */

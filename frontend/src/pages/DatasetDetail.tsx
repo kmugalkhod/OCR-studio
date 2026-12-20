@@ -165,7 +165,7 @@ function DatasetDetailPage() {
     return (
       <>
         <PageHead title={<Skeleton className="h-9 w-48" />} crumb={crumb} />
-        <div aria-busy="true" aria-label="Loading dataset" className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 max-[1000px]:grid-cols-1">
+        <div aria-busy="true" aria-label="Loading dataset" className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 max-[1000px]:grid-cols-[minmax(0,1fr)]">
           <Card className="p-5">
             <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-2.5">
               {Array.from({ length: 12 }, (_, i) => (
@@ -173,7 +173,7 @@ function DatasetDetailPage() {
               ))}
             </div>
           </Card>
-          <div className="grid content-start gap-4">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
             <Skeleton className="h-40 rounded-lg" />
             <Skeleton className="h-[220px] rounded-lg" />
           </div>
@@ -231,8 +231,8 @@ function DatasetDetailPage() {
           </>
         }
       />
-      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 max-[1000px]:grid-cols-1">
-        <div className="grid min-w-0 content-start gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)_340px] gap-4 max-[1000px]:grid-cols-[minmax(0,1fr)]">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <Card>
             <CardHeader>
               <Tabs
@@ -286,7 +286,7 @@ function DatasetDetailPage() {
             ) : null}
           </Card>
         </div>
-        <div className="grid content-start gap-4">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">
           <Card className="grid gap-3 p-5">
             <h3 className="m-0 font-display text-[1.0625rem] font-[650] tracking-[-0.012em] stretch-106">Splits</h3>
             <dl className="m-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm">
