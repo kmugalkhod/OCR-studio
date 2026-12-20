@@ -206,3 +206,79 @@ def test_worker_command_uses_caffeinate_on_macos(settings: Settings, monkeypatch
     assert cmd[:2] == ["caffeinate", "-i"] and cmd[-3:] == ["--run-dir", "/runs/r1", "--mock"]
     monkeypatch.setattr(jobs.platform, "system", lambda: "Linux")
     assert m.worker_command(Path("/runs/r1"), mock=False)[1:3] == ["-m", "app.train_worker"]
+
+
+def test_running_training_on_small_mac_blocks_local_ocr(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0008 end to end: the job manager blocks local inference through infer.training_started."""
+    import io
+
+    from PIL import Image
+
+    small_mac = HardwareInfo("Apple M2", 16.0, True, True, "Darwin", "arm64")
+    monkeypatch.setattr(hardware, "get_hardware", lambda: small_mac)
+    settings.mock.steps = 500
+    settings.mock.step_delay_ms = 20
+    make_dataset(settings)
+    buf = io.BytesIO()
+    Image.new("RGB", (16, 16), (1, 2, 3)).save(buf, format="PNG")
+
+    def ocr(model_id: str):  # noqa: ANN202
+        files = {"file": ("r.png", buf.getvalue(), "image/png")}
+        return client.post("/api/ocr", data={"model_id": model_id}, files=files)
+
+    try:
+        run = client.post("/api/runs", json={"dataset_id": "ds1"}).json()
+        job = manager(client).get(run["job_id"])
+        wait_until(lambda: any(e["type"] == "metric" for e in job.log.since(0)))
+        res = ocr("base")
+        assert res.status_code == 409 and "Training in progress" in res.json()["detail"]
+        assert ocr("claude").status_code == 200
+        client.post(f"/api/runs/{run['id']}/cancel")
+        wait_run(client, run)
+        assert infer.local_block_reason() is None
+        assert ocr("base").status_code == 200
+    finally:
+        infer.set_local_block(None)
+
+
+def test_worker_env_has_no_llm_credentials(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import subprocess
+
+    from app.core import jobs as jobs_module
+
+    monkeypatch.setenv("LLM_API_KEY", "sk-secret")
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:9/v1")
+    seen: dict[str, str] = {}
+    real_popen = subprocess.Popen
+
+    def spy(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        seen.update(kwargs["env"])
+        return real_popen(*args, **kwargs)
+
+    monkeypatch.setattr(jobs_module.subprocess, "Popen", spy)
+    make_dataset(settings)
+    run = client.post("/api/runs", json={"dataset_id": "ds1"}).json()
+    assert wait_run(client, run)["status"] == "done"
+    assert "LLM_API_KEY" not in seen and "LLM_BASE_URL" not in seen and seen["PYTHONPATH"]
+
+
+def test_cancel_after_worker_reported_done_keeps_run_done(client: TestClient, settings: Settings) -> None:
+    make_dataset(settings)
+    run = client.post("/api/runs", json={"dataset_id": "ds1"}).json()
+    job = manager(client).get(run["job_id"])
+    real_relay = manager(client)._relay
+
+    def relay_then_cancel(ctx, line):  # noqa: ANN001, ANN202
+        final = real_relay(ctx, line)
+        if final and final.get("status") == "done":
+            job.cancel_event.set()  # a cancel that lands after the worker saved its adapter
+        return final
+
+    manager(client)._relay = relay_then_cancel  # type: ignore[method-assign]
+    wait_until(lambda: job.terminal)
+    assert job.status == "done"
+    assert wait_run(client, run)["status"] == "done"

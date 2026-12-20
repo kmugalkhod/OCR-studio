@@ -283,3 +283,25 @@ def test_jobs_api_transitions(client: TestClient) -> None:
     assert client.post(f"/api/jobs/{job.id}/cancel").status_code == 409
     assert client.get("/api/jobs/nope").status_code == 404
     assert client.post("/api/jobs/nope/pause").status_code == 404
+
+
+@pytest.mark.parametrize("kind", ["train", "eval"])
+def test_pause_and_resume_refuse_non_resumable_kinds(client: TestClient, kind: str) -> None:
+    """Only autolabel can pause; a training run or eval would otherwise end up `paused` with no way back."""
+    manager: JobManager = client.app.state.jobs
+    gate = threading.Event()
+    job = manager.start(kind, _items_runner(3, gate))
+    try:
+        with pytest.raises(JobStateError):
+            manager.pause(job.id)
+        res = client.post(f"/api/jobs/{job.id}/pause")
+        assert res.status_code == 409 and "cannot be paused" in res.json()["detail"]
+        assert client.post(f"/api/jobs/{job.id}/resume").status_code == 409
+        assert job.status == "running" and not job.pause_event.is_set()
+    finally:
+        manager.cancel(job.id)
+        gate.set()
+        manager.wait(job.id, TIMEOUT)
+    job.status = "paused"  # even a stray paused row of another kind cannot be resumed
+    with pytest.raises(JobStateError):
+        manager.resume(job.id)

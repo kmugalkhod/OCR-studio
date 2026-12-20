@@ -62,13 +62,13 @@ def job_events(job_id: str, request: Request):  # noqa: ANN201 - SSE response
 
 @router.post("/jobs/{job_id}/pause", response_model=JobOut)
 def pause_job(job_id: str, request: Request) -> JobOut:
-    """Pause a running job after its current item (409 if it is not running)."""
+    """Pause a running job after its current item (409 if it is not running or its kind cannot pause)."""
     return _transition(request, job_id, "pause")
 
 
 @router.post("/jobs/{job_id}/resume", response_model=JobOut)
 def resume_job(job_id: str, request: Request) -> JobOut:
-    """Resume a paused job (409 if it is not paused)."""
+    """Resume a paused job (409 if it is not paused or its kind cannot resume)."""
     return _transition(request, job_id, "resume")
 
 

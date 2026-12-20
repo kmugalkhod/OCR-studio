@@ -40,6 +40,8 @@ KEPT_EVENT_TYPES = frozenset({"metric", "status"})
 JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 RESUMABLE_KINDS = frozenset({"autolabel"})
 TRAIN_KIND = "train"
+# The training worker never calls Claude, so it does not get the provider credentials.
+WORKER_ENV_DENYLIST = frozenset({"LLM_API_KEY", "LLM_BASE_URL"})
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
 Runner = Callable[["JobContext"], None]
@@ -61,10 +63,10 @@ def _now() -> str:
 class EventLog:
     """Append-only, capped list of events with monotonically increasing `seq` (starting at 1)."""
 
-    def __init__(self, max_events: int = 5000) -> None:
+    def __init__(self, max_events: int = 5000, start_seq: int = 0) -> None:
         self.max_events = max(1, max_events)
         self._events: list[dict[str, Any]] = []
-        self._seq = 0
+        self._seq = max(0, start_seq)  # a log rebuilt after a restart continues the persisted sequence
         self._cond = threading.Condition()
 
     @property
@@ -99,6 +101,11 @@ class EventLog:
         with self._cond:
             return [e for e in self._events if e["seq"] > seq]
 
+    def latest_status(self) -> dict[str, Any] | None:
+        """The newest `status` event, or None."""
+        with self._cond:
+            return next((e for e in reversed(self._events) if e["type"] == "status"), None)
+
     def wait(self, seq: int, timeout: float) -> bool:
         """Block until an event newer than `seq` exists or the timeout passes. True if one exists."""
         with self._cond:
@@ -118,6 +125,7 @@ class Job:
     progress: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
     final: dict[str, Any] = field(default_factory=dict)  # extra fields for the terminal status event
+    completed: bool = False  # the body finished all its work: ends `done` even if cancel arrived late
     pause_event: threading.Event = field(default_factory=threading.Event)
     cancel_event: threading.Event = field(default_factory=threading.Event)
     thread: threading.Thread | None = None
@@ -212,11 +220,18 @@ class JobManager:
         return registry.connect(self.settings)
 
     def _persist(self, job: Job) -> None:
-        progress = {**job.progress, **({"error": job.error} if job.error else {})}
+        progress = json.dumps({**job.progress, **({"error": job.error} if job.error else {})})
         self._conn().execute(
-            "INSERT INTO jobs (id, kind, ref_id, status, progress_json, created_at) VALUES (?, ?, ?, ?, ?, ?)"
-            " ON CONFLICT(id) DO UPDATE SET status = excluded.status, progress_json = excluded.progress_json",
-            (job.id, job.kind, job.ref_id, job.status, json.dumps(progress), job.created_at),
+            "INSERT INTO jobs (id, kind, ref_id, status, progress_json, created_at, last_seq)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(id) DO UPDATE SET status = excluded.status, progress_json = excluded.progress_json,"
+            " last_seq = MAX(jobs.last_seq, excluded.last_seq)",
+            (job.id, job.kind, job.ref_id, job.status, progress, job.created_at, job.log.last_seq),
+        )
+
+    def _persist_seq(self, job: Job) -> None:
+        self._conn().execute(
+            "UPDATE jobs SET last_seq = MAX(last_seq, ?) WHERE id = ?", (job.log.last_seq, job.id)
         )
 
     def _set_status(self, job: Job, status: str, **data: Any) -> None:
@@ -230,6 +245,7 @@ class JobManager:
                 log.exception("Status hook failed for job %s", job.id)
         extra = {**job.final, **data} if status in TERMINAL_STATUSES else data
         job.log.append("status", status=status, **({"error": job.error} if job.error else {}), **extra)
+        self._persist_seq(job)  # so a log rebuilt after a restart continues past this status event
 
     # ---- lifecycle ----
 
@@ -271,9 +287,9 @@ class JobManager:
             job.error = str(exc) or type(exc).__name__
             self._set_status(job, "failed")
         else:
-            if job.cancel_event.is_set():
+            if job.cancel_event.is_set() and not job.completed:
                 self._set_status(job, "cancelled")
-            elif job.pause_event.is_set():
+            elif job.pause_event.is_set() and not job.completed:
                 self._set_status(job, "paused")
             else:
                 self._set_status(job, "done")
@@ -302,13 +318,14 @@ class JobManager:
 
     def _from_row(self, row: Any) -> Job:
         progress = json.loads(row["progress_json"] or "{}")
+        last_seq = row["last_seq"] if "last_seq" in row.keys() else 0  # noqa: SIM118 - sqlite3.Row
         job = Job(
             id=row["id"],
             kind=row["kind"],
             ref_id=row["ref_id"],
             status=row["status"],
             created_at=row["created_at"],
-            log=EventLog(self.settings.jobs.event_log_max),
+            log=EventLog(self.settings.jobs.event_log_max, start_seq=last_seq or 0),
             progress={k: v for k, v in progress.items() if k != "error"},
             error=progress.get("error"),
         )
@@ -319,6 +336,8 @@ class JobManager:
         """Ask a running job to pause; it becomes `paused` after finishing its current item."""
         job = self.get(job_id)
         with self._lock:
+            if job.kind not in RESUMABLE_KINDS:
+                raise JobStateError(f"Jobs of kind {job.kind!r} cannot be paused; cancel it instead")
             if job.status not in ("running", "queued"):
                 raise JobStateError(f"Cannot pause a job that is {job.status}")
             job.pause_event.set()
@@ -329,6 +348,8 @@ class JobManager:
         """Start a paused job again over its remaining work."""
         job = self.get(job_id)
         with self._lock:
+            if job.kind not in RESUMABLE_KINDS:
+                raise JobStateError(f"Jobs of kind {job.kind!r} cannot be resumed")
             if job.status != "paused":
                 raise JobStateError(f"Cannot resume a job that is {job.status}")
             runner = self._runners.get(job.kind)
@@ -388,8 +409,8 @@ class JobManager:
                 job.status = "failed"
                 job.error = "Server restarted while the job was running"
                 counts["failed"] += 1
-            self._persist(job)
             job.log.append("status", status=job.status, **({"error": job.error} if job.error else {}))
+            self._persist(job)
             with self._lock:
                 self._jobs[job.id] = job
         evals = conn.execute("UPDATE evals SET status = 'failed' WHERE status = 'running'")
@@ -460,19 +481,9 @@ class JobManager:
             cmd = ["caffeinate", "-i", *cmd]
         return cmd
 
-    def _local_block_reason(self) -> str | None:
-        """ADR-0008: below the configured memory threshold, local inference pauses during training."""
-        from app.core.hardware import get_hardware  # noqa: PLC0415
-
-        threshold = self.settings.inference.local_during_training_min_gb
-        if get_hardware().memory_gb >= threshold:
-            return None
-        return (
-            f"Training in progress: local models are paused to free memory (needs {threshold:g} GB or more)."
-        )
-
     def _train_body(self, ctx: JobContext) -> None:
         from app.core import infer  # noqa: PLC0415
+        from app.core.hardware import get_hardware  # noqa: PLC0415
         from app.core.training_data import prepare_run_dir  # noqa: PLC0415
 
         job = ctx.job
@@ -481,13 +492,11 @@ class JobManager:
         run_dir.mkdir(parents=True, exist_ok=True)
         config = prepare_run_dir(self.settings, run_id, run_dir)
         ctx.log(f"Prepared {config['rows']['train']} train and {config['rows']['val']} val examples")
-        block = self._local_block_reason()
-        if block:
-            infer.set_local_block(block)
+        infer.training_started(get_hardware().memory_gb, self.settings)  # ADR-0008: blocks small tiers
         final: dict[str, Any] | None = None
         try:
             env = {
-                **os.environ,
+                **{k: v for k, v in os.environ.items() if k not in WORKER_ENV_DENYLIST},
                 "PYTHONPATH": str(BACKEND_DIR),
                 "PYTHONUNBUFFERED": "1",
                 "OCR_STUDIO_CONFIG": str(self.settings.config_path),
@@ -513,18 +522,20 @@ class JobManager:
         finally:
             with self._lock:
                 self._processes.pop(job.id, None)
-            if block:
-                infer.set_local_block(None)
-        if self._shutting_down and not (final and final.get("status") == "done"):
+            infer.training_finished()
+        finished = bool(final and final.get("status") == "done")
+        if self._shutting_down and not finished:
             raise RuntimeError("Server shut down during training")
+        if finished:  # the worker saved its adapter: a cancel that arrived after that does not undo it
+            job.completed = True
+            job.final = {k: final[k] for k in ("best_val_loss", "best_step") if k in final}
+            return
         if job.cancel_event.is_set() or (final and final.get("status") == "cancelled"):
             job.cancel_event.set()
             return
-        if not final or final.get("status") != "done":
-            failure = final or {"error": f"Worker exited with code {proc.returncode}", "error_kind": "error"}
-            job.final = {k: failure[k] for k in ("error_kind", "hint") if failure.get(k)}
-            raise RuntimeError(failure.get("error") or "Training failed")
-        job.final = {k: final[k] for k in ("best_val_loss", "best_step") if k in final}
+        failure = final or {"error": f"Worker exited with code {proc.returncode}", "error_kind": "error"}
+        job.final = {k: failure[k] for k in ("error_kind", "hint") if failure.get(k)}
+        raise RuntimeError(failure.get("error") or "Training failed")
 
     def _relay(self, ctx: JobContext, line: str) -> dict[str, Any] | None:
         """Re-broadcast one worker stdout line; returns a terminal status event."""

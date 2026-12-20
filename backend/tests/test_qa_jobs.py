@@ -64,9 +64,6 @@ def test_status_events_follow_pause_resume_cancel(manager: JobManager) -> None:
     assert statuses.index("paused") < len(statuses) - 1 - statuses[::-1].index("running")
 
 
-@pytest.mark.xfail(
-    strict=True, raises=TimeoutError, reason="QA nit: SSE tails forever when Last-Event-ID >= terminal seq"
-)
 def test_reconnect_after_terminal_event_ends_promptly() -> None:
     """A client that already saw the terminal event and reconnects must not hang forever."""
     log = EventLog()
@@ -74,6 +71,89 @@ def test_reconnect_after_terminal_event_ends_promptly() -> None:
     log.append("status", status="done")
     msgs = asyncio.run(asyncio.wait_for(_collect(log, log.last_seq), TIMEOUT))
     assert msgs == []
+
+
+def _many_events(ctx: JobContext) -> None:
+    for i in range(30):
+        ctx.progress(done=i + 1, total=30)
+        ctx.log(f"item {i}")
+
+
+def test_event_seq_survives_restart(settings: Settings) -> None:
+    """After a restart the rebuilt log continues the persisted seq, so a reconnecting client is not stuck."""
+    first = JobManager(settings)
+    job = first.start("eval", _many_events)
+    first.wait(job.id, TIMEOUT)
+    seen = job.log.last_seq
+    assert seen >= 60 and job.status == "done"
+    first.shutdown(timeout=1)
+
+    second = JobManager(settings)  # a new process: same registry, empty memory
+    rebuilt = second.get(job.id)
+    assert rebuilt is not job and rebuilt.log.last_seq > seen
+    # A client that saw everything before the restart gets the terminal status and the stream ends.
+    msgs = asyncio.run(asyncio.wait_for(_collect(rebuilt.log, seen), TIMEOUT))
+    assert len(msgs) == 1 and '"done"' in msgs[0]["data"] and int(msgs[0]["id"]) > seen
+    # A Last-Event-ID beyond anything this process knows replays from the start instead of hanging.
+    msgs = asyncio.run(asyncio.wait_for(_collect(rebuilt.log, rebuilt.log.last_seq + 100), TIMEOUT))
+    assert msgs and '"done"' in msgs[-1]["data"]
+    second.shutdown(timeout=1)
+
+
+def test_resumed_job_after_restart_emits_newer_seqs(settings: Settings) -> None:
+    first = JobManager(settings)
+    gate = threading.Event()
+    first.register_runner("autolabel", _gated_runner(3, gate))
+    job = first.start("autolabel")
+    first.pause(job.id)
+    gate.set()
+    first.wait(job.id, TIMEOUT)
+    assert job.status == "paused"
+    seen = job.log.last_seq
+    first.shutdown(timeout=1)
+
+    second = JobManager(settings)
+    second.register_runner("autolabel", _gated_runner(3, threading.Event()))
+    rebuilt = second.get(job.id)
+    assert rebuilt.log.last_seq > seen
+    second.cancel(job.id)
+    msgs = asyncio.run(asyncio.wait_for(_collect(rebuilt.log, seen), TIMEOUT))
+    assert msgs and all(int(m["id"]) > seen for m in msgs) and '"cancelled"' in msgs[-1]["data"]
+    second.shutdown(timeout=1)
+
+
+def test_reconnect_with_stale_id_on_terminal_job_gets_latest_status() -> None:
+    log = EventLog()
+    log.append("status", status="running")
+    log.append("status", status="failed", error="boom")
+    log.append("log", message="late line")  # newest event is not the terminal status
+    msgs = asyncio.run(asyncio.wait_for(_collect(log, log.last_seq), TIMEOUT))
+    assert len(msgs) == 1 and '"failed"' in msgs[0]["data"]
+
+
+def test_registry_adds_last_seq_to_old_jobs_table(settings: Settings) -> None:
+    import sqlite3
+    from pathlib import Path
+
+    from app.core import registry
+
+    db = Path(settings.paths.registry)
+    db.parent.mkdir(parents=True, exist_ok=True)
+    old = sqlite3.connect(db)
+    old.execute(
+        "CREATE TABLE jobs (id TEXT PRIMARY KEY, kind TEXT NOT NULL, ref_id TEXT, status TEXT NOT NULL,"
+        " progress_json TEXT, created_at TEXT NOT NULL)"
+    )
+    old.execute("INSERT INTO jobs VALUES ('old1', 'eval', NULL, 'done', '{}', '2026-01-01')")
+    old.commit()
+    old.close()
+    registry.close_thread_connections()
+    registry._initialised.discard(db.resolve())
+    conn = registry.connect(settings)
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)")}
+    assert "last_seq" in cols
+    m = JobManager(settings)
+    assert m.get("old1").status == "done"
 
 
 def test_invalid_last_event_id_replays_from_start(client: TestClient) -> None:

@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     ref_id TEXT,
     status TEXT NOT NULL,
     progress_json TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    last_seq INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_rows_dataset_split ON rows(dataset_id, split);
 CREATE INDEX IF NOT EXISTS idx_rows_dataset_verified ON rows(dataset_id, verified);
@@ -80,6 +81,9 @@ END;
 
 TABLES = ("datasets", "rows", "runs", "evals", "jobs")
 
+# Columns added after the first release: (table, column, definition). Added on connect when missing.
+MIGRATIONS = (("jobs", "last_seq", "INTEGER NOT NULL DEFAULT 0"),)
+
 _local = threading.local()
 _init_lock = threading.Lock()
 _initialised: set[Path] = set()
@@ -89,6 +93,14 @@ def _ensure_layout(settings: Settings) -> None:
     p = settings.paths
     for folder in (p.data_root, p.datasets, p.runs, p.reports, p.registry.parent):
         Path(folder).mkdir(parents=True, exist_ok=True)
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns that older registries lack (SQLite has no ADD COLUMN IF NOT EXISTS)."""
+    for table, column, definition in MIGRATIONS:
+        existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def _open(db_path: Path) -> sqlite3.Connection:
@@ -119,6 +131,7 @@ def connect(settings: Settings | None = None) -> sqlite3.Connection:
             _ensure_layout(settings)
             conn = _open(db_path)
             conn.executescript(SCHEMA)
+            _migrate(conn)
             _initialised.add(db_path)
     if conn is None:
         conn = _open(db_path)

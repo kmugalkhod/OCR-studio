@@ -41,7 +41,20 @@ async def event_generator(
     is_disconnected: Callable[[], Any] | None = None,
     poll_interval: float = POLL_INTERVAL_S,
 ) -> AsyncIterator[dict[str, str]]:
-    """Yield SSE messages for events after `after`, tailing the log until a terminal status is sent."""
+    """Yield SSE messages for events after `after`, tailing the log until a terminal status is sent.
+
+    A Last-Event-ID beyond the log's newest seq (the client saw a log from before a restart that this
+    process cannot continue) replays from the start. When the job already ended and the client is at or
+    past the newest event, the stream ends at once: with nothing if the client's last event was the
+    terminal status, else with the latest status event.
+    """
+    if after > log.last_seq:
+        after = 0
+    latest = log.latest_status()
+    if latest is not None and is_terminal(latest) and after >= log.last_seq:
+        if latest["seq"] != after:
+            yield {"id": str(latest["seq"]), "data": json.dumps(latest, default=str)}
+        return
     seq = after
     while True:
         events = log.since(seq)
