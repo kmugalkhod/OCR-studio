@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { FileImage, FileText } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { toast } from 'sonner'
 
 import { PageHead } from '@/components/AppShell'
@@ -97,7 +97,11 @@ function Playground() {
   const modelList = useMemo(() => models.data ?? [], [models.data])
   const singleIds = single ?? defaultSingle(modelList)
   const multiIds = multi ?? defaultCompare(modelList)
-  const selected = compare ? multiIds : singleIds
+  const order = new Map(modelList.map((m, i) => [m.id, i]))
+  // Results follow the picker's order (as in the mockup), not the order the models were ticked.
+  const selected = [...(compare ? multiIds : singleIds)].sort(
+    (a, b) => (order.get(a) ?? Number.MAX_SAFE_INTEGER) - (order.get(b) ?? Number.MAX_SAFE_INTEGER),
+  )
 
   const [picked, setPicked] = useState<Picked | null>(null)
   const counter = useRef(0)
@@ -328,8 +332,10 @@ function Playground() {
           {source}
           {picked && selected.length > 0 ? (
             <div
-              className="grid gap-3 max-[700px]:grid-cols-1"
-              style={{ gridTemplateColumns: `repeat(${selected.length}, minmax(0, 1fr))` }}
+              // The column count is a CSS variable (not an inline grid-template), so the <=700px
+              // one-column rule can override it: phones stack the results (D-1 mobile frame).
+              className="grid grid-cols-[repeat(var(--cmp-cols),minmax(0,1fr))] gap-3 max-[700px]:grid-cols-1"
+              style={{ '--cmp-cols': selected.length } as CSSProperties}
               data-testid="compare-grid"
             >
               {cards}

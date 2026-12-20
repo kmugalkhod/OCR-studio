@@ -141,3 +141,20 @@ test('an uploaded file runs against the real API and Replace starts over', async
   await page.getByRole('button', { name: 'Replace' }).click()
   await expect(page.getByRole('button', { name: 'Choose an image or PDF, or drag one here' })).toBeVisible()
 })
+
+test('on a phone, compare stacks the results and toasts clear the tab bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openPlayground(page)
+  await page.getByRole('switch', { name: 'Compare' }).click()
+  await page.getByRole('button', { name: 'Use a CORD test image' }).click()
+  const cards = page.getByTestId('compare-grid').getByTestId('ocr-result')
+  await expect(cards).toHaveCount(3)
+  const boxes = await Promise.all((await cards.all()).map((c) => c.boundingBox()))
+  expect(new Set(boxes.map((b) => Math.round(b?.x ?? -1))).size).toBe(1) // one column
+  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Compared 3 models' })
+  await expect(toast).toBeVisible()
+  const tabBar = page.getByRole('navigation', { name: 'Sections' })
+  const [toastBox, barBox] = [await toast.boundingBox(), await tabBar.boundingBox()]
+  expect((toastBox?.y ?? 0) + (toastBox?.height ?? 0)).toBeLessThanOrEqual(barBox?.y ?? 0)
+  await screenshot(page, 'playground-compare-mobile')
+})

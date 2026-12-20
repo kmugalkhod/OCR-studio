@@ -6,7 +6,6 @@ import { loadCordSample } from './helpers'
 test.use({ viewport: { width: 390, height: 844 } })
 
 test('compare at 390px stacks the 3 results without horizontal scroll', async ({ page, request }) => {
-  test.fail(true, 'T-14 QA bug: compare grid keeps 3 columns at 390px; remove with the fix')
   await loadCordSample(request, 6)
   await page.goto('/playground')
   await page.getByRole('switch', { name: 'Compare' }).click()
