@@ -377,11 +377,13 @@ def _extract_images(
     """Copy PNG/JPG files and render PDF pages; returns available image names and PDF -> page names."""
     available: set[str] = set()
     pdf_pages: dict[str, list[str]] = {}
+    pages_left = settings.limits.max_pdf_pages_per_import
     for rel, info in sorted(sources, key=lambda s: str(s[0])):
         target = images_dir / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         if rel.suffix.lower() == ".pdf":
-            pages = render_pdf(zf.read(info), target.parent, rel.stem, settings)
+            pages = render_pdf(zf.read(info), target.parent, rel.stem, settings, pages_left)
+            pages_left -= len(pages)
             names = [str(rel.parent / p) if str(rel.parent) != "." else p for p in pages]
             pdf_pages[str(rel)] = names
             available.update(names)
@@ -392,8 +394,28 @@ def _extract_images(
     return available, pdf_pages
 
 
-def render_pdf(data: bytes, out_dir: Path, stem: str, settings: Settings) -> list[str]:
-    """Render each PDF page to `<stem>_p<N>.png` (N from 1) with PyMuPDF; returns the file names."""
+def page_dpi(width_pt: float, height_pt: float, settings: Settings) -> int:
+    """Render dpi for a page: `limits.pdf_dpi`, lowered so the bitmap stays under `max_pdf_page_pixels`."""
+    dpi = settings.limits.pdf_dpi
+    pixels = (width_pt * dpi / 72) * (height_pt * dpi / 72)
+    cap = settings.limits.max_pdf_page_pixels
+    if pixels > cap > 0:
+        dpi = max(1, int(dpi * math.sqrt(cap / pixels)))
+    return dpi
+
+
+def render_page(page: Any, target: Path, settings: Settings) -> None:
+    """Save one PyMuPDF page as PNG at the capped dpi."""
+    page.get_pixmap(dpi=page_dpi(page.rect.width, page.rect.height, settings)).save(str(target))
+
+
+def render_pdf(
+    data: bytes, out_dir: Path, stem: str, settings: Settings, pages_left: int | None = None
+) -> list[str]:
+    """Render each PDF page to `<stem>_p<N>.png` (N from 1) with PyMuPDF; returns the file names.
+
+    `pages_left` is what remains of the import's total page budget (`max_pdf_pages_per_import`).
+    """
     import fitz  # PyMuPDF
 
     try:
@@ -406,9 +428,14 @@ def render_pdf(data: bytes, out_dir: Path, stem: str, settings: Settings) -> lis
             raise DatasetImportError(
                 f"PDF '{stem}.pdf' has {doc.page_count} pages (max {settings.limits.max_pdf_pages})"
             )
+        if pages_left is not None and doc.page_count > pages_left:
+            raise DatasetImportError(
+                f"The PDFs in this import have more than {settings.limits.max_pdf_pages_per_import} pages"
+                f" in total (stopped at '{stem}.pdf')"
+            )
         for i, page in enumerate(doc, start=1):
             name = f"{stem}_p{i}.png"
-            page.get_pixmap(dpi=settings.limits.pdf_dpi).save(str(out_dir / name))
+            render_page(page, out_dir / name, settings)
             names.append(name)
     return names
 

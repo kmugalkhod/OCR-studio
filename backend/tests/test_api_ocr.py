@@ -380,3 +380,20 @@ def test_models_show_training_block(client: TestClient, settings: Settings) -> N
     assert models["qwen2-vl-2b-4bit"]["available"] is False
     assert "Training in progress" in models["qwen2-vl-2b-4bit"]["reason"]
     assert models["claude"]["available"] is True
+
+
+def test_huge_pdf_page_is_rendered_under_the_pixel_cap(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import fitz
+
+    settings.limits.max_pdf_page_pixels = 250_000
+    fake = FixedPredictor('{"menu": [], "subtotal": null, "tax": null, "total": null}')
+    monkeypatch.setattr(infer, "get_predictor", lambda *a, **k: fake)
+    doc = fitz.open()
+    doc.new_page(width=3000, height=3000)  # ~39 MP at 150 dpi without the cap
+    blob = doc.tobytes()
+    doc.close()
+    res = _ocr(client, blob, "base", name="big.pdf")
+    assert res.status_code == 200, res.text
+    assert fake.size[0] * fake.size[1] <= 250_000

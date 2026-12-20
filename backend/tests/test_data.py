@@ -152,6 +152,24 @@ def test_pdf_page_limit(settings: Settings, tmp_path: Path) -> None:
         data.import_zip(few, z, "x")
 
 
+def test_pdf_total_pages_per_import_limit(settings: Settings, tmp_path: Path) -> None:
+    z = tmp_path / "z.zip"
+    make_zip({"images/a.pdf": pdf_bytes(2), "images/b.pdf": pdf_bytes(2)}, z)
+    few = settings.model_copy(deep=True)
+    few.limits.max_pdf_pages_per_import = 3  # each PDF is under max_pdf_pages, together they are not
+    with pytest.raises(data.DatasetImportError, match="more than 3 pages in total"):
+        data.import_zip(few, z, "x")
+
+
+def test_pdf_page_pixel_cap_lowers_dpi(settings: Settings) -> None:
+    capped = settings.model_copy(deep=True)
+    capped.limits.pdf_dpi = 150
+    capped.limits.max_pdf_page_pixels = 1_000_000
+    assert data.page_dpi(72, 72, capped) == 150  # 150 x 150 px: under the cap
+    dpi = data.page_dpi(14400, 14400, capped)  # a 200-inch page would be 900 MP at 150 dpi
+    assert dpi < 150 and (14400 * dpi / 72) ** 2 <= 1_000_000
+
+
 def test_not_a_zip(settings: Settings, tmp_path: Path) -> None:
     z = tmp_path / "z.zip"
     z.write_bytes(b"nope")

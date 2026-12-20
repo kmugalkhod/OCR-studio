@@ -43,7 +43,7 @@ def prepare_image(blob: bytes, filename: str, out_dir: Path, settings: Settings)
             if doc.page_count < 1:
                 raise UnsupportedFileError("The PDF has no pages")
             target = out_dir / "page_1.png"
-            doc[0].get_pixmap(dpi=settings.limits.pdf_dpi).save(str(target))
+            data.render_page(doc[0], target, settings)  # dpi capped by limits.max_pdf_page_pixels
         return target, 1
     try:
         with Image.open(io.BytesIO(blob)) as img:

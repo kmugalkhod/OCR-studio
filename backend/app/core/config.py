@@ -39,8 +39,10 @@ class LimitsConfig(BaseModel):
     max_upload_mb: int
     max_zip_members: int
     max_uncompressed_mb: int
-    max_pdf_pages: int
+    max_pdf_pages: int  # per PDF file
     pdf_dpi: int
+    max_pdf_pages_per_import: int = 500  # across every PDF in one dataset import
+    max_pdf_page_pixels: int = 16_000_000  # a larger page is rendered at a lower dpi to stay under this
 
 
 class ModelEntry(BaseModel):

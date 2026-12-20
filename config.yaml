@@ -22,8 +22,10 @@ limits:
   max_upload_mb: 500
   max_zip_members: 10000
   max_uncompressed_mb: 2048
-  max_pdf_pages: 50
+  max_pdf_pages: 50  # per PDF file
   pdf_dpi: 150
+  max_pdf_pages_per_import: 500  # all PDFs in one dataset import together
+  max_pdf_page_pixels: 16000000  # bigger pages render at a lower dpi (no huge bitmaps from odd page sizes)
 
 models:
   - id: qwen2-vl-2b-4bit
