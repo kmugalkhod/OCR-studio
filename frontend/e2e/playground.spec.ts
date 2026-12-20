@@ -39,8 +39,9 @@ test('a CORD test image gives JSON with a valid badge, latency and tokens', asyn
   await screenshot(page, 'playground-valid')
 
   // Switching to the base model runs it on the same document.
-  await page.getByRole('radio', { name: /qwen2-vl-2b-4bit|Qwen2-VL 2B/ }).click()
-  await expect(result(page, /Result from Qwen2-VL 2B/).getByText(/Valid JSON|Invalid JSON/)).toBeVisible()
+  // Exact label: trained runs are labelled "Run <id> (Qwen2-VL 2B (4-bit))" and must not match.
+  await page.getByRole('radio', { name: 'Qwen2-VL 2B (4-bit)', exact: true }).click()
+  await expect(result(page, 'Qwen2-VL 2B (4-bit)').getByText(/Valid JSON|Invalid JSON/)).toBeVisible()
 })
 
 test('compare runs three models side by side', async ({ page }) => {

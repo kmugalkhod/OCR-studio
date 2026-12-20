@@ -141,7 +141,7 @@ function DeleteDialog({ dataset, open, onOpenChange }: { dataset: DatasetDetail;
 
 function DatasetDetailPage() {
   const { id = '' } = useParams()
-  const [split, setSplit] = useState<Split>('train')
+  const [chosenSplit, setSplit] = useState<Split | null>(null)
   const [filter, setFilter] = useState<Filter>('all')
   const [page, setPage] = useState(0)
   const [editing, setEditing] = useState(false)
@@ -211,6 +211,8 @@ function DatasetDetailPage() {
     : created.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
   const hash = d.hash ? ` · hash ${d.hash.slice(0, 4)}…${d.hash.slice(-4)}` : ''
   const statusFilter = filter === 'all' ? undefined : filter
+  // Open on the first split that has rows (an images-only import is all test), until the user picks one.
+  const split: Split = chosenSplit ?? (['train', 'val', 'test'] as const).find((s) => d.splits[s] > 0) ?? 'train'
 
   return (
     <>
