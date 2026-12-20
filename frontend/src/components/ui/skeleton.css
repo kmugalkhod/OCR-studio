@@ -1,0 +1,13 @@
+/* DESIGN.md "Skeleton": muted → secondary shimmer, 1.4s; static under reduced motion. */
+.ocr-skeleton {
+  background: linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--secondary)) 40%, hsl(var(--muted)) 80%);
+  background-size: 200% 100%;
+  animation: ocr-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes ocr-skeleton-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ocr-skeleton { animation: none; background: hsl(var(--muted)); }
+}
