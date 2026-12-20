@@ -193,6 +193,14 @@ HubError.__name__ = "RepositoryNotFoundError"
         (HubError("404 repo"), "download"),
         (ValueError("bad shape"), "error"),
         (ModuleNotFoundError("No module named 'yaml'", name="yaml"), "error"),
+        # mlx-vlm is installed but its API moved: a code/version problem, not "not installed".
+        (
+            ImportError(
+                "cannot import name 'get_peft_model' from 'mlx_vlm.trainer.utils'",
+                name="mlx_vlm.trainer.utils",
+            ),
+            "error",
+        ),
     ],
 )
 def test_classify_error(exc: BaseException, kind: str) -> None:
