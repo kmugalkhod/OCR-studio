@@ -15,7 +15,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from app.core import registry
+from app.core import infer, registry
 from app.core.config import Settings, get_settings
 from app.core.infer import Prediction
 from app.core.prompting import render_answer, render_prompt
@@ -154,7 +154,14 @@ class MockPredictor:
     def predict(
         self, image_path: Path, schema: dict[str, Any], *, temperature: float | None = None
     ) -> Prediction:
-        """Return deterministic JSON text, sometimes fenced or truncated like a real small model."""
+        """Return deterministic JSON text, sometimes fenced or truncated like a real small model.
+
+        Like MLXPredictor, a local model (base or run) raises InferenceBusyError while local inference is
+        blocked (training on a small tier), checked on every call, not only when the predictor was made.
+        """
+        reason = infer.local_block_reason()
+        if reason and self.kind != "claude":
+            raise infer.InferenceBusyError(reason)
         image_path = Path(image_path)
         fields = self.fields_for(image_path, schema)
         text = render_answer(fields)

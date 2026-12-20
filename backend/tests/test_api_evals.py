@@ -3,10 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from eval_fixtures import add_finished_run, make_dataset
 from fastapi.testclient import TestClient
 
-from app.core import registry
+from app.core import infer, registry
 from app.core.config import Settings
 from app.core.evaluate import EVAL_FILES
 
@@ -156,3 +157,58 @@ def test_limit_and_bad_requests(client: TestClient, settings: Settings, tmp_path
     assert post({"dataset_id": dataset_id, "model_ids": ["base", "claude", "base", "x"]}).status_code == 422
     assert client.get("/api/evals/missing").status_code == 404
     assert client.get("/api/evals/..%2Fx/report").status_code == 404
+
+
+def test_local_block_mid_eval_fails_the_eval_instead_of_scoring_zeros(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Training starts on a small Mac while the eval is scoring: the eval fails with a clear reason."""
+    dataset_id = make_dataset(settings, tmp_path)
+    real_get_predictor = infer.get_predictor
+
+    def block_when_base_starts(model_id: str, *args, **kwargs):  # noqa: ANN002, ANN003, ANN202
+        predictor = real_get_predictor(model_id, *args, **kwargs)
+        if model_id == "base":  # the block lands after the predictor exists, mid-eval
+            infer.set_local_block("Training in progress: local models are paused.")
+        return predictor
+
+    monkeypatch.setattr(infer, "get_predictor", block_when_base_starts)
+    try:
+        created = start(client, dataset_id, ["claude", "base"])
+        events = read_sse(client, f"/api/evals/{created['eval_id']}/events")
+    finally:
+        infer.set_local_block(None)
+    final = events[-1]
+    assert final["type"] == "status" and final["status"] == "failed"
+    assert "Training in progress" in final["error"] and "claude (micro F1" in final["error"]
+    assert client.get(f"/api/evals/{created['eval_id']}").json()["status"] == "failed"
+    folder = Path(settings.paths.reports) / created["eval_id"]
+    assert not (folder / "metrics.json").exists()
+    assert "claude" in json.loads((folder / "partial_metrics.json").read_text())
+    base_preds = [
+        json.loads(line)
+        for line in (folder / "predictions.jsonl").read_text().splitlines()
+        if json.loads(line)["model"] == "base"
+    ]
+    assert base_preds == []  # no fake zero-score predictions were recorded
+
+
+def test_failed_prediction_stores_error_type_not_provider_text(
+    client: TestClient, settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core import mocks
+
+    class ProviderError(Exception):
+        status_code = 500
+
+    def boom(self, *args, **kwargs):  # noqa: ANN001, ANN002, ANN003, ANN202
+        raise ProviderError("upstream said: key sk-secret-123 is invalid")
+
+    monkeypatch.setattr(mocks.MockPredictor, "predict", boom)
+    dataset_id = make_dataset(settings, tmp_path)
+    created = start(client, dataset_id, ["base"])
+    wait_done(client, created["job_id"])
+    folder = Path(settings.paths.reports) / created["eval_id"]
+    text = (folder / "predictions.jsonl").read_text()
+    assert "sk-secret-123" not in text
+    assert json.loads(text.splitlines()[0])["errors"] == ["prediction failed: ProviderError (500)"]

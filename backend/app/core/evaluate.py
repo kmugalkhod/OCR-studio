@@ -229,6 +229,23 @@ class EvalNotFoundError(KeyError):
     """No eval or dataset with this id (HTTP 404)."""
 
 
+class EvalInterruptedError(RuntimeError):
+    """Local inference was blocked mid-eval (training started); the eval fails instead of scoring zeros."""
+
+    def __init__(self, reason: str, scored: Mapping[str, Mapping[str, Any]], current: str | None) -> None:
+        done = ", ".join(f"{m} (micro F1 {s['micro_f1']:.3f})" for m, s in scored.items()) or "none"
+        stopped = f" while scoring {current}" if current else ""
+        super().__init__(f"Eval stopped{stopped}: {reason} Models already scored: {done}.")
+        self.scored = dict(scored)
+        self.current = current
+
+
+def _error_label(exc: BaseException) -> str:
+    """Exception type plus HTTP status (if any), never the provider's message text (it may echo secrets)."""
+    status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    return f"{type(exc).__name__} ({status})" if status else type(exc).__name__
+
+
 def report_dir(settings: Settings, eval_id: str) -> Path:
     """data/reports/<eval_id>/ (the id is validated first, so the path cannot escape)."""
     if not _EVAL_ID_RE.match(eval_id or ""):
@@ -398,9 +415,47 @@ def run_eval_job(ctx: JobContext) -> None:
     rows = valid_test_rows(conn, dataset_id, limit)
     resolved = {m: infer.resolve_model(m, settings) for m in model_ids}
     total = len(rows) * len(model_ids)
-    done = 0
     ctx.progress(done=0, total=total, model=model_ids[0])
     models: dict[str, dict[str, Any]] = {}
+    try:
+        finished = _score_models(
+            ctx, settings, model_ids, rows, out, resolved, models,
+            dataset_id, template, validator, schema_fields, field_types, total,
+        )  # fmt: skip
+    except infer.InferenceBusyError as exc:
+        current = next((m for m in model_ids if m not in models), None)
+        if models:
+            partial = json.dumps(models, indent=2, default=str)
+            (out / "partial_metrics.json").write_text(partial, encoding="utf-8")
+        raise EvalInterruptedError(str(exc), models, current) from exc
+    if not finished:
+        return
+    metrics = build_metrics(
+        settings, eval_id, dataset_id, models, resolved, schema_fields, field_types, limit
+    )
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str), encoding="utf-8")
+    (out / "report.md").write_text(render_report(metrics), encoding="utf-8")
+    write_chart(metrics, out / "chart.png")
+    ctx.log(f"Report written to {out}")
+
+
+def _score_models(
+    ctx: JobContext,
+    settings: Settings,
+    model_ids: list[str],
+    rows: list[sqlite3.Row],
+    out: Path,
+    resolved: Mapping[str, Any],
+    models: dict[str, dict[str, Any]],
+    dataset_id: str,
+    template: dict[str, Any],
+    validator: Any,
+    schema_fields: list[str],
+    field_types: Mapping[str, str],
+    total: int,
+) -> bool:
+    """Predict and score every model in turn, filling `models`. False when the job stopped early."""
+    done = 0
     with (out / "predictions.jsonl").open("w", encoding="utf-8") as predictions:
         for model_id in model_ids:
             predictor = infer.get_predictor(model_id, settings)
@@ -408,7 +463,7 @@ def run_eval_job(ctx: JobContext) -> None:
             started = time.perf_counter()
             for r in rows:
                 if ctx.should_stop:
-                    return
+                    return False
                 gold = json.loads(r["fields_json"])
                 record = _predict_one(predictor, settings, dataset_id, r, template, validator, gold, model_id)
                 records.append(record)
@@ -426,14 +481,7 @@ def run_eval_job(ctx: JobContext) -> None:
             )
             models[model_id] = summary
             ctx.metric(model=model_id, micro_f1=summary["micro_f1"], valid_json=summary["valid_json"])
-
-    metrics = build_metrics(
-        settings, eval_id, dataset_id, models, resolved, schema_fields, field_types, limit
-    )
-    (out / "metrics.json").write_text(json.dumps(metrics, indent=2, default=str), encoding="utf-8")
-    (out / "report.md").write_text(render_report(metrics), encoding="utf-8")
-    write_chart(metrics, out / "chart.png")
-    ctx.log(f"Report written to {out}")
+    return True
 
 
 def _predict_one(
@@ -454,12 +502,14 @@ def _predict_one(
     }
     try:
         prediction = predictor.predict(_image_path(settings, dataset_id, row["image_path"]), template)
+    except infer.InferenceBusyError:
+        raise  # the local model was blocked (training started): fail the eval, do not score zeros
     except Exception as exc:  # a failed call is an invalid prediction, not a failed eval
         record.update(
             pred=None,
             raw="",
             valid=False,
-            errors=[f"prediction failed: {exc}"],
+            errors=[f"prediction failed: {_error_label(exc)}"],
             latency_ms=0.0,
             tokens_in=0,
             tokens_out=0,
