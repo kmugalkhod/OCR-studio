@@ -12,7 +12,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image, UnidentifiedImageError
 
-from app.core import data, infer, registry
+from app.core import data, infer
 from app.core.config import Settings
 from app.core.prompting import parse_json_output
 from app.core.schema import DEFAULT_CORD_SCHEMA, SchemaError, compile_schema
@@ -64,9 +64,7 @@ def prepare_image(blob: bytes, filename: str, out_dir: Path, settings: Settings)
 def _schema_for(settings: Settings, dataset_id: str | None) -> tuple[dict[str, Any], str]:
     if not dataset_id:
         return dict(DEFAULT_CORD_SCHEMA), "default"
-    template = None
-    if data.valid_id(dataset_id):
-        template = data.dataset_template(registry.connect(settings), dataset_id)
+    template = data.get_template(settings, dataset_id)
     if template is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
     return template, "dataset"

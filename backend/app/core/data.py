@@ -528,6 +528,44 @@ def dataset_summary(
     }
 
 
+def list_datasets(settings: Settings) -> list[dict[str, Any]]:
+    """Every dataset's summary, newest first."""
+    conn = registry.connect(settings)
+    ids = [r["id"] for r in conn.execute("SELECT id FROM datasets ORDER BY created_at DESC, rowid DESC")]
+    return [s for i in ids if (s := dataset_summary(settings, i, conn)) is not None]
+
+
+def dataset_exists(settings: Settings, dataset_id: str) -> bool:
+    """True when a dataset with this id is in the registry."""
+    conn = registry.connect(settings)
+    return conn.execute("SELECT 1 FROM datasets WHERE id = ?", (dataset_id,)).fetchone() is not None
+
+
+def get_template(settings: Settings, dataset_id: str) -> dict[str, Any] | None:
+    """The dataset's schema template, or None for an unknown or malformed id."""
+    return dataset_template(registry.connect(settings), dataset_id) if valid_id(dataset_id) else None
+
+
+def dataset_report(settings: Settings, dataset_id: str) -> dict[str, Any]:
+    """The stored validation report, or one rebuilt from the registry."""
+    return read_report(settings, dataset_id) or build_report(registry.connect(settings), dataset_id)
+
+
+def training_readiness(settings: Settings, dataset_id: str) -> tuple[int, int]:
+    """(unverified valid test rows, valid labelled train rows): training needs (0, >0) (FR-57)."""
+    conn = registry.connect(settings)
+    unverified = conn.execute(
+        "SELECT COUNT(*) FROM rows WHERE dataset_id = ? AND split = 'test' AND verified = 0"
+        " AND status != 'invalid'",
+        (dataset_id,),
+    ).fetchone()[0]
+    trainable = conn.execute(
+        "SELECT COUNT(*) FROM rows WHERE dataset_id = ? AND split = 'train' AND status = 'labeled'",
+        (dataset_id,),
+    ).fetchone()[0]
+    return int(unverified), int(trainable)
+
+
 def dataset_template(conn: sqlite3.Connection, dataset_id: str) -> dict[str, Any] | None:
     """The dataset's stored schema template, or None when the dataset does not exist."""
     row = conn.execute("SELECT schema_json FROM datasets WHERE id = ?", (dataset_id,)).fetchone()

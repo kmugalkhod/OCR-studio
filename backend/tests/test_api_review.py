@@ -175,3 +175,34 @@ def test_bad_requests(client: TestClient, dataset: dict) -> None:
     assert client.patch(f"/api/datasets/other/rows/{rid}", json={"verified": True}).status_code == 404
     assert client.get("/api/datasets/nope/review-queue").status_code == 404
     assert client.get(f"/api/datasets/{ds}/review-queue", params={"split": "bogus"}).status_code == 422
+
+
+def test_editing_fields_of_a_missing_image_row_is_409(
+    client: TestClient, settings: Settings, dataset: dict
+) -> None:
+    """A row whose image is gone stays invalid: typing fields for it must not make it a labelled row."""
+    from app.core.data import MISSING_IMAGE
+
+    row_id = next(iter(dataset["rows"]))
+    conn = registry.connect(settings)
+    conn.execute("UPDATE rows SET status = 'invalid', error = ? WHERE id = ?", (MISSING_IMAGE, row_id))
+    res = client.patch(f"/api/datasets/{dataset['id']}/rows/{row_id}", json={"fields": cord_fields()})
+    assert res.status_code == 409 and "image not found" in res.json()["detail"]
+    row = conn.execute("SELECT status, verified, error FROM rows WHERE id = ?", (row_id,)).fetchone()
+    assert (row["status"], row["verified"], row["error"]) == ("invalid", 0, MISSING_IMAGE)
+
+
+def test_routers_own_no_sql() -> None:
+    """ARCHITECTURE.md: routers own no data; the Dataset service and Job manager do (no SQL in app/api)."""
+    import re
+    from pathlib import Path
+
+    api = Path(__file__).resolve().parents[1] / "app" / "api"
+    sql = re.compile(r"registry\.connect|\.execute\(|\b(SELECT|INSERT INTO|UPDATE \w+ SET|DELETE FROM)\b")
+    offenders = [
+        f"{path.name}:{n}"
+        for path in sorted(api.glob("*.py"))
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if sql.search(line)
+    ]
+    assert offenders == []

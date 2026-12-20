@@ -611,6 +611,70 @@ class JobManager:
         )
 
 
+# ---- runs and job lookups (the Job manager owns the runs table; routers call these, never SQL) ----
+
+
+def latest_job_id(settings: Settings, kind: str, ref_id: str) -> str | None:
+    """Id of the newest job of `kind` for a run or eval id, or None."""
+    row = (
+        registry.connect(settings)
+        .execute(
+            "SELECT id FROM jobs WHERE kind = ? AND ref_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (kind, ref_id),
+        )
+        .fetchone()
+    )
+    return row["id"] if row else None
+
+
+def get_run(settings: Settings, run_id: str) -> Any:
+    """The runs row, or None for an unknown or malformed id."""
+    if not JOB_ID_PATTERN.match(run_id or ""):
+        return None
+    return registry.connect(settings).execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+
+
+def list_runs(settings: Settings, dataset_id: str | None = None) -> list[Any]:
+    """Every run, newest first, optionally for one dataset."""
+    sql, params = "SELECT * FROM runs", ()
+    if dataset_id:
+        sql, params = sql + " WHERE dataset_id = ?", (dataset_id,)
+    sql += " ORDER BY created_at DESC, rowid DESC"
+    return registry.connect(settings).execute(sql, params).fetchall()
+
+
+def finished_runs(settings: Settings, statuses: tuple[str, ...]) -> list[Any]:
+    """Runs whose status is one of `statuses`, most recently finished first."""
+    return (
+        registry.connect(settings)
+        .execute(
+            "SELECT id, dataset_id, base_model, status, metrics_json, created_at, finished_at FROM runs"
+            f" WHERE status IN ({','.join('?' * len(statuses))})"
+            " ORDER BY COALESCE(finished_at, created_at) DESC, id",
+            statuses,
+        )
+        .fetchall()
+    )
+
+
+def training_running(settings: Settings) -> bool:
+    """True when a training run is running according to the registry."""
+    row = registry.connect(settings).execute("SELECT 1 FROM runs WHERE status = 'running' LIMIT 1").fetchone()
+    return row is not None
+
+
+def create_run(manager: JobManager, dataset_id: str, base_model: str, config: dict[str, Any]) -> str:
+    """Insert a queued run and hand it to the training queue; returns the run id."""
+    run_id = uuid.uuid4().hex[:12]
+    registry.connect(manager.settings).execute(
+        "INSERT INTO runs (id, dataset_id, base_model, status, config_json, created_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (run_id, dataset_id, base_model, "queued", json.dumps(config), _now()),
+    )
+    manager.submit_training(run_id)
+    return run_id
+
+
 _manager: JobManager | None = None
 _manager_lock = threading.Lock()
 

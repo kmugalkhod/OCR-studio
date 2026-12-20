@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
-from app.core import infer, registry
+from app.core import infer, jobs
 from app.core.baseline import claude_status
 from app.core.config import Settings, mock_mode
 
@@ -65,17 +65,7 @@ def list_models(settings: Settings) -> list[dict[str, Any]]:
         )
 
     labels = {m.id: m.label for m in settings.models}
-    rows = (
-        registry.connect(settings)
-        .execute(
-            "SELECT id, dataset_id, base_model, status, metrics_json, created_at, finished_at FROM runs"
-            f" WHERE status IN ({','.join('?' * len(infer.FINISHED_RUN_STATUSES))})"
-            " ORDER BY COALESCE(finished_at, created_at) DESC, id",
-            infer.FINISHED_RUN_STATUSES,
-        )
-        .fetchall()
-    )
-    for r in rows:
+    for r in jobs.finished_runs(settings, infer.FINISHED_RUN_STATUSES):
         ok, reason = local_ok, local_reason
         adapter = Path(settings.paths.runs) / r["id"] / "adapters.safetensors"
         if ok and not mock_mode() and not adapter.is_file():

@@ -11,10 +11,10 @@ from pydantic import BaseModel, Field
 
 from app.api.jobs import manager_of
 from app.api.sse import event_stream_response
-from app.core import evaluate, registry
+from app.core import evaluate
 from app.core.config import Settings
 from app.core.evaluate import EvalNotFoundError, EvalRefusedError
-from app.core.jobs import JobNotFoundError
+from app.core.jobs import JobNotFoundError, latest_job_id
 
 router = APIRouter(tags=["evals"])
 
@@ -57,22 +57,14 @@ def _row(settings: Settings, eval_id: str) -> Any:
         evaluate.report_dir(settings, eval_id)
     except EvalNotFoundError:
         raise HTTPException(status_code=404, detail=f"Eval {eval_id} not found") from None
-    row = registry.connect(settings).execute("SELECT * FROM evals WHERE id = ?", (eval_id,)).fetchone()
+    row = evaluate.get_eval(settings, eval_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Eval {eval_id} not found")
     return row
 
 
 def _job_id(settings: Settings, eval_id: str) -> str | None:
-    found = (
-        registry.connect(settings)
-        .execute(
-            "SELECT id FROM jobs WHERE kind = 'eval' AND ref_id = ? ORDER BY created_at DESC LIMIT 1",
-            (eval_id,),
-        )
-        .fetchone()
-    )
-    return found["id"] if found else None
+    return latest_job_id(settings, "eval", eval_id)
 
 
 def _metrics(settings: Settings, eval_id: str) -> dict[str, Any] | None:
@@ -115,8 +107,7 @@ def create_eval(body: EvalCreate, request: Request) -> EvalCreated | JSONRespons
 def list_evals(request: Request) -> list[EvalOut]:
     """Every eval, newest first (without the full metrics)."""
     settings = _settings(request)
-    rows = registry.connect(settings).execute("SELECT * FROM evals ORDER BY created_at DESC, id").fetchall()
-    return [_out(settings, r, with_metrics=False) for r in rows]
+    return [_out(settings, r, with_metrics=False) for r in evaluate.list_evals(settings)]
 
 
 @router.get("/evals/{eval_id}", response_model=EvalOut)

@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import json
-import uuid
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,9 +12,8 @@ from pydantic import BaseModel, Field
 
 from app.api.jobs import manager_of
 from app.api.sse import event_stream_response
-from app.core import hardware, registry
+from app.core import data, hardware, jobs
 from app.core.config import Settings, mock_mode
-from app.core.infer import RUN_ID_PATTERN
 from app.core.jobs import TRAIN_KIND, JobNotFoundError, JobStateError
 
 router = APIRouter(tags=["runs"])
@@ -65,20 +62,8 @@ def _settings(request: Request) -> Settings:
     return request.app.state.settings
 
 
-def _now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
-
-
 def _job_id(settings: Settings, run_id: str) -> str | None:
-    row = (
-        registry.connect(settings)
-        .execute(
-            "SELECT id FROM jobs WHERE kind = ? AND ref_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
-            (TRAIN_KIND, run_id),
-        )
-        .fetchone()
-    )
-    return row["id"] if row else None
+    return jobs.latest_job_id(settings, TRAIN_KIND, run_id)
 
 
 def _out(request: Request, row: Any) -> RunOut:
@@ -108,9 +93,7 @@ def _out(request: Request, row: Any) -> RunOut:
 
 
 def _row(settings: Settings, run_id: str) -> Any:
-    row = None
-    if RUN_ID_PATTERN.match(run_id or ""):
-        row = registry.connect(settings).execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    row = jobs.get_run(settings, run_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Run {run_id} not found")
     return row
@@ -128,27 +111,18 @@ def create_run(body: RunCreate, request: Request) -> RunOut | JSONResponse:
     or when there is nothing to train on.
     """
     settings = _settings(request)
-    conn = registry.connect(settings)
-    if conn.execute("SELECT 1 FROM datasets WHERE id = ?", (body.dataset_id,)).fetchone() is None:
+    if not data.dataset_exists(settings, body.dataset_id):
         raise HTTPException(status_code=404, detail=f"Dataset {body.dataset_id} not found")
     hw = hardware.get_hardware()
     block = hardware.training_block_reason(hw)
     if block and not mock_mode():
         return _refuse(block)
-    unverified = conn.execute(
-        "SELECT COUNT(*) FROM rows WHERE dataset_id = ? AND split = 'test' AND verified = 0"
-        " AND status != 'invalid'",
-        (body.dataset_id,),
-    ).fetchone()[0]
+    unverified, trainable = data.training_readiness(settings, body.dataset_id)
     if unverified:
         return _refuse(
             f"{unverified} test row(s) are not verified. Training needs a 100% verified test split.",
             unverified,
         )
-    trainable = conn.execute(
-        "SELECT COUNT(*) FROM rows WHERE dataset_id = ? AND split = 'train' AND status = 'labeled'",
-        (body.dataset_id,),
-    ).fetchone()[0]
     if not trainable:
         return _refuse("The train split has no valid labelled rows.")
 
@@ -169,27 +143,14 @@ def create_run(body: RunCreate, request: Request) -> RunOut | JSONResponse:
         "memory_gb": hw.memory_gb,
         "chip": hw.chip,
     }
-    run_id = uuid.uuid4().hex[:12]
-    conn.execute(
-        "INSERT INTO runs (id, dataset_id, base_model, status, config_json, created_at)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (run_id, body.dataset_id, base_model, "queued", json.dumps(config), _now()),
-    )
-    manager_of(request).submit_training(run_id)
+    run_id = jobs.create_run(manager_of(request), body.dataset_id, base_model, config)
     return _out(request, _row(settings, run_id))
 
 
 @router.get("/runs", response_model=list[RunOut])
 def list_runs(request: Request, dataset_id: str | None = None) -> list[RunOut]:
     """Every run, newest first (optionally for one dataset)."""
-    settings = _settings(request)
-    sql, params = "SELECT * FROM runs", ()
-    if dataset_id:
-        sql, params = sql + " WHERE dataset_id = ?", (dataset_id,)
-    rows = (
-        registry.connect(settings).execute(sql + " ORDER BY created_at DESC, rowid DESC", params).fetchall()
-    )
-    return [_out(request, r) for r in rows]
+    return [_out(request, r) for r in jobs.list_runs(_settings(request), dataset_id)]
 
 
 @router.get("/runs/{run_id}", response_model=RunOut)

@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from app.core import hardware, registry
+from app.core import hardware, jobs
 from app.core.baseline import claude_status
 from app.core.config import Tier, mock_mode
 
@@ -46,12 +46,7 @@ class SystemOut(BaseModel):
 
 def training_busy(request: Request) -> bool:
     """True when a training run is running according to the registry."""
-    row = (
-        registry.connect(request.app.state.settings)
-        .execute("SELECT 1 FROM runs WHERE status = 'running' LIMIT 1")
-        .fetchone()
-    )
-    return row is not None
+    return jobs.training_running(request.app.state.settings)
 
 
 @router.get("/system", response_model=SystemOut)

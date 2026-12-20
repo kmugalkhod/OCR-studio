@@ -246,6 +246,16 @@ def _error_label(exc: BaseException) -> str:
     return f"{type(exc).__name__} ({status})" if status else type(exc).__name__
 
 
+def get_eval(settings: Settings, eval_id: str) -> sqlite3.Row | None:
+    """The evals row, or None for an unknown id."""
+    return registry.connect(settings).execute("SELECT * FROM evals WHERE id = ?", (eval_id,)).fetchone()
+
+
+def list_evals(settings: Settings) -> list[sqlite3.Row]:
+    """Every eval, newest first."""
+    return registry.connect(settings).execute("SELECT * FROM evals ORDER BY created_at DESC, id").fetchall()
+
+
 def report_dir(settings: Settings, eval_id: str) -> Path:
     """data/reports/<eval_id>/ (the id is validated first, so the path cannot escape)."""
     if not _EVAL_ID_RE.match(eval_id or ""):

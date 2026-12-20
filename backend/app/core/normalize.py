@@ -24,8 +24,8 @@ _BARE_CURRENCY = frozenset({"rp", "rp."})  # a currency with no amount is no val
 # 1,234,567.89 | 1 234 567.89 | 1234567.89 | .5 ; optional sign
 _COMMA_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?$")
 _SPACE_THOUSANDS = re.compile(r"^[+-]?\d{1,3}(?: \d{3})+(?:\.\d+)?$")
-# 60.000 | 1.234.567: dot thousands, as printed on Indonesian (CORD) receipts. A single dot followed by exactly
-# three digits is read as thousands, not a decimal; "0.500" (leading zero) and "12.50" stay decimals.
+# 60.000 | 1.234.567: dot thousands, as printed on Indonesian (CORD) receipts. A single dot followed by
+# exactly three digits is read as thousands, not a decimal; "0.500" (leading zero) and "12.50" stay decimals.
 _DOT_THOUSANDS = re.compile(r"^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$")
 _PLAIN_NUMBER = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$")
 
