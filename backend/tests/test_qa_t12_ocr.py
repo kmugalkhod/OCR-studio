@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -99,7 +98,7 @@ def test_models_claude_disabled_then_enabled(client: TestClient, monkeypatch: py
     assert "sk-" not in r.text
     monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:9/v1")
     monkeypatch.setenv("LLM_API_KEY", "sk-qa-secret-123")
-    from app.core.config import reset_settings, get_settings
+    from app.core.config import get_settings, reset_settings
 
     reset_settings()
     client.app.state.settings = get_settings()
