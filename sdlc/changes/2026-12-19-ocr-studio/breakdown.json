@@ -397,11 +397,10 @@
         {
           "id": "T16",
           "title": "Playground page with compare mode",
-          "description": "pages/Playground.tsx has a dropzone on the left, a ModelPicker on top and the result on the right. OcrResultCard shows JsonViewer output, a valid/invalid badge, latency and tokens. A Compare toggle runs 2\u20133 models side by side on the same file. Includes loading, error and empty states, plus toasts. Regenerate api-types.ts. Add a Playwright spec.",
+          "description": "pages/Playground.tsx has a dropzone on the left, a ModelPicker on top and the result on the right. OcrResultCard shows JsonViewer output, a valid/invalid badge, latency and tokens. A Compare toggle runs 2\u20133 models side by side on the same file. Includes loading, error and empty states, plus toasts. Do not edit api-types.ts (T-10 owns it); use the typed client and add small local types if needed. Add a Playwright spec.",
           "files": [
             "frontend/src/pages/Playground.tsx",
             "frontend/src/components/OcrResultCard.tsx",
-            "frontend/src/lib/api-types.ts",
             "frontend/e2e/playground.spec.ts"
           ],
           "acceptance": [
@@ -519,14 +518,13 @@
         {
           "id": "T19",
           "title": "Evaluate page",
-          "description": "pages/Evaluate.tsx has a dataset picker and a picker for up to 3 models, and runs the eval with SSE progress. Leaderboard shows micro-F1, valid %, mean and P95 latency, throughput, cost/1k and \u0394 columns, with the best value per column highlighted by more than color. FieldF1Chart is a Recharts grouped bar chart with a 'By field type' tab. GatesBanner shows the gate result. Worst samples show the image plus a JsonDiff of gold vs prediction. Export downloads report.md and links chart.png. Regenerate api-types.ts. Add a Playwright spec.",
+          "description": "pages/Evaluate.tsx has a dataset picker and a picker for up to 3 models, and runs the eval with SSE progress. Leaderboard shows micro-F1, valid %, mean and P95 latency, throughput, cost/1k and \u0394 columns, with the best value per column highlighted by more than color. FieldF1Chart is a Recharts grouped bar chart with a 'By field type' tab. GatesBanner shows the gate result. Worst samples show the image plus a JsonDiff of gold vs prediction. Export downloads report.md and links chart.png. Do not edit api-types.ts (T-10 owns it); use the typed client and add small local types if needed. Add a Playwright spec.",
           "files": [
             "frontend/src/pages/Evaluate.tsx",
             "frontend/src/components/Leaderboard.tsx",
             "frontend/src/components/FieldF1Chart.tsx",
             "frontend/src/components/GatesBanner.tsx",
             "frontend/src/components/JsonDiff.tsx",
-            "frontend/src/lib/api-types.ts",
             "frontend/e2e/evaluate.spec.ts"
           ],
           "acceptance": [
@@ -640,7 +638,7 @@
         {
           "id": "T22",
           "title": "Train page",
-          "description": "pages/Train.tsx has a TierCard (from /api/system) and a HyperparamForm with tier defaults and editable fields. Start is disabled with a visible reason when not on Apple Silicon or when the test split is unverified. The live run view has a progress bar, ETA, LossChart (Recharts train and val lines), LogConsole (streaming, auto-scroll) and cancel. RunsTable shows status chips. Regenerate api-types.ts. Add a Playwright spec.",
+          "description": "pages/Train.tsx has a TierCard (from /api/system) and a HyperparamForm with tier defaults and editable fields. Start is disabled with a visible reason when not on Apple Silicon or when the test split is unverified. The live run view has a progress bar, ETA, LossChart (Recharts train and val lines), LogConsole (streaming, auto-scroll) and cancel. RunsTable shows status chips. Do not edit api-types.ts (T-10 owns it); use the typed client and add small local types if needed. Add a Playwright spec.",
           "files": [
             "frontend/src/pages/Train.tsx",
             "frontend/src/components/TierCard.tsx",
@@ -760,7 +758,7 @@
         {
           "id": "T26",
           "title": "Label Review page",
-          "description": "pages/LabelReview.tsx has a dataset and split picker and % verified per split. AutoLabelPanel covers suggest schema, estimate, confirm, and a progress bar with pause, resume, cancel and cost so far over SSE. The split view puts ImageViewer (zoom and pan) on the left and FieldForm (editable fields with low-confidence fields highlighted by more than color) on the right. Keys: Enter accepts, E edits, \u2192 and \u2190 move to the next and previous row. Regenerate api-types.ts. Add a Playwright spec.",
+          "description": "pages/LabelReview.tsx has a dataset and split picker and % verified per split. AutoLabelPanel covers suggest schema, estimate, confirm, and a progress bar with pause, resume, cancel and cost so far over SSE. The split view puts ImageViewer (zoom and pan) on the left and FieldForm (editable fields with low-confidence fields highlighted by more than color) on the right. Keys: Enter accepts, E edits, \u2192 and \u2190 move to the next and previous row. Do not edit api-types.ts (T-10 owns it); use the typed client and add small local types if needed. Add a Playwright spec.",
           "files": [
             "frontend/src/pages/LabelReview.tsx",
             "frontend/src/components/AutoLabelPanel.tsx",
