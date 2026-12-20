@@ -17,7 +17,7 @@ run:  ## build the UI if needed and serve everything on http://127.0.0.1:$(PORT)
 
 dev:  ## API with auto-reload on :8000 plus the Vite dev server on :5173 (proxies /api)
 	@trap 'kill 0' INT TERM EXIT; \
-	$(PY) -m uvicorn app.main:create_app --factory --reload --app-dir backend --host 127.0.0.1 --port 8000 & \
+	OCR_STUDIO_DEV=1 $(PY) -m uvicorn app.main:create_app --factory --reload --app-dir backend --host 127.0.0.1 --port 8000 & \
 	npm --prefix frontend run dev
 
 smoke:  ## 20 CORD test docs: base, Claude and a 1-epoch run (set MOCK_MODELS=1 to use fakes)

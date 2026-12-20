@@ -13,14 +13,16 @@ from pydantic import BaseModel, Field
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = REPO_ROOT / "config.yaml"
-DEFAULT_BASELINE_MODEL = "claude-sonnet-4-5"
+TRUTHY = {"1", "true", "yes", "on"}
 
 
 class ServerConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8000
     allowed_hosts: list[str] = Field(default_factory=lambda: ["localhost", "127.0.0.1"])
-    dev_origin: str | None = "http://localhost:5173"
+    # The Vite dev server's origin. Allowed past the origin check only in dev mode (OCR_STUDIO_DEV=1, set by
+    # `make dev`); otherwise it is None and only the app's own origin may send state-changing requests.
+    dev_origin: str | None = None
 
 
 class PathsConfig(BaseModel):
@@ -113,10 +115,14 @@ class MockConfig(BaseModel):
     steps: int = 20
 
 
+class BaselineConfig(BaseModel):
+    model: str  # default Claude model id; env BASELINE_MODEL overrides it
+
+
 class EnvSettings(BaseModel):
     llm_base_url: str | None = None
     llm_api_key: str | None = None
-    baseline_model: str = DEFAULT_BASELINE_MODEL
+    baseline_model: str
 
 
 class Settings(BaseModel):
@@ -133,7 +139,8 @@ class Settings(BaseModel):
     eval: EvalConfig = Field(default_factory=EvalConfig)
     jobs: JobsConfig = Field(default_factory=JobsConfig)
     mock: MockConfig = Field(default_factory=MockConfig)
-    env: EnvSettings = Field(default_factory=EnvSettings)
+    baseline: BaselineConfig
+    env: EnvSettings
     config_path: Path
 
     def model_by_id(self, model_id: str) -> ModelEntry | None:
@@ -165,10 +172,13 @@ def load_settings(path: Path | None = None) -> Settings:
     load_dotenv(path.parent / ".env", override=False)
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     _resolve_paths(raw, path.parent)
+    if not dev_mode():
+        (raw.get("server") or {}).pop("dev_origin", None)
+    baseline = BaselineConfig.model_validate(raw.get("baseline") or {})
     raw["env"] = EnvSettings(
         llm_base_url=os.environ.get("LLM_BASE_URL") or None,
         llm_api_key=os.environ.get("LLM_API_KEY") or None,
-        baseline_model=os.environ.get("BASELINE_MODEL") or DEFAULT_BASELINE_MODEL,
+        baseline_model=os.environ.get("BASELINE_MODEL") or baseline.model,
     )
     raw["config_path"] = path
     return Settings.model_validate(raw)
@@ -185,7 +195,12 @@ def reset_settings() -> None:
     get_settings.cache_clear()
 
 
+def dev_mode() -> bool:
+    """True when OCR_STUDIO_DEV=1 (`make dev`): the Vite dev server origin passes the origin check."""
+    return os.environ.get("OCR_STUDIO_DEV", "0").strip().lower() in TRUTHY
+
+
 def mock_mode() -> bool:
     """True when MOCK_MODELS=1: local VLM, Claude client and trainer are replaced by deterministic fakes."""
     get_settings()  # ensures .env has been loaded
-    return os.environ.get("MOCK_MODELS", "0").strip().lower() in {"1", "true", "yes", "on"}
+    return os.environ.get("MOCK_MODELS", "0").strip().lower() in TRUTHY

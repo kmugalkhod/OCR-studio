@@ -20,7 +20,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     shutil.copy(DEFAULT_CONFIG, config)  # relative paths resolve inside tmp_path
     monkeypatch.setenv("OCR_STUDIO_CONFIG", str(config))
     monkeypatch.setenv("MOCK_MODELS", "1")
-    for var in ("LLM_BASE_URL", "LLM_API_KEY", "BASELINE_MODEL"):
+    for var in ("LLM_BASE_URL", "LLM_API_KEY", "BASELINE_MODEL", "OCR_STUDIO_DEV"):
         monkeypatch.delenv(var, raising=False)
     reset_settings()
     yield get_settings()

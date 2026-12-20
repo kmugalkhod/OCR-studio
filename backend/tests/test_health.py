@@ -55,10 +55,38 @@ def test_foreign_origin_rejected_on_post(client: TestClient) -> None:
     assert res.status_code == 403
 
 
-@pytest.mark.parametrize("origin", ["http://127.0.0.1:8000", "http://localhost:5173"])
-def test_own_and_dev_origin_pass_the_origin_check(client: TestClient, origin: str) -> None:
+def test_own_origin_passes_the_origin_check(client: TestClient) -> None:
     # /api/health is GET-only, so passing the origin check means FastAPI answers 405, not 403.
-    assert client.post("/api/health", headers={"origin": origin}).status_code == 405
+    assert client.post("/api/health", headers={"origin": "http://127.0.0.1:8000"}).status_code == 405
+
+
+def test_dev_origin_passes_only_in_dev_mode(
+    settings: Settings, static_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.core.config import get_settings, reset_settings
+
+    dev = {"origin": "http://localhost:5173"}
+    assert settings.server.dev_origin is None
+    with TestClient(create_app(settings, static_dir=static_dir), base_url="http://127.0.0.1:8000") as c:
+        assert c.post("/api/health", headers=dev).status_code == 403
+    monkeypatch.setenv("OCR_STUDIO_DEV", "1")
+    reset_settings()
+    dev_settings = get_settings()
+    assert dev_settings.server.dev_origin == "http://localhost:5173"
+    with TestClient(create_app(dev_settings, static_dir=static_dir), base_url="http://127.0.0.1:8000") as c:
+        assert c.post("/api/health", headers=dev).status_code == 405
+        assert c.post("/api/health", headers={"origin": "https://evil.example.com"}).status_code == 403
+
+
+def test_baseline_model_comes_from_config_and_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
+    import yaml
+
+    from app.core.config import DEFAULT_CONFIG, config_path, load_settings
+
+    configured = yaml.safe_load(DEFAULT_CONFIG.read_text(encoding="utf-8"))["baseline"]["model"]
+    assert load_settings(config_path()).env.baseline_model == configured
+    monkeypatch.setenv("BASELINE_MODEL", "claude-other")
+    assert load_settings(config_path()).env.baseline_model == "claude-other"
 
 
 def test_mock_mode_from_env(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:

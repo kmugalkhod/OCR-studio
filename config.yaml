@@ -7,7 +7,7 @@ server:
   host: 127.0.0.1
   port: 8000
   allowed_hosts: [localhost, 127.0.0.1]
-  dev_origin: http://localhost:5173
+  dev_origin: http://localhost:5173  # allowed only when OCR_STUDIO_DEV=1 (make dev)
 
 paths:
   data_root: data
@@ -110,6 +110,9 @@ inference:
   local_during_training_min_gb: 48
   max_new_tokens: 1024
   temperature: 0.0
+
+baseline:
+  model: claude-sonnet-4-5  # Claude model id behind LLM_BASE_URL; env BASELINE_MODEL overrides it
 
 prices:
   mac_usd_per_hour: 0.5
