@@ -1,0 +1,206 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens: copied verbatim from sdlc/changes/2026-12-19-ocr-studio/design/mockup.html (DESIGN.md).
+   Light on :root, dark on .dark (the mockup's .theme-dark). Use as hsl(var(--token)). */
+@layer base {
+  :root {
+    --background: 223 32% 95%;
+    --foreground: 222 24% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 24% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 24% 11%;
+    --muted: 220 14% 94%;
+    --muted-foreground: 220 9% 37%;
+    --secondary: 220 14% 93%;
+    --secondary-foreground: 222 24% 14%;
+    --accent: 228 70% 96%;            /* hover/selected wash */
+    --accent-foreground: 228 64% 34%;
+    --border: 220 13% 87%;
+    --input: 220 11% 76%;
+    --ring: 228 76% 50%;
+    --primary: 228 72% 47%;           /* Cobalt: "your model", primary action */
+    --primary-foreground: 0 0% 100%;
+    --destructive: 0 68% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 62% 27%;
+    --success-soft: 150 46% 92%;
+    --warning: 32 88% 30%;
+    --warning-soft: 42 92% 90%;
+    --danger: 0 68% 42%;
+    --danger-soft: 0 82% 96%;
+    --info: 228 64% 40%;
+    --info-soft: 228 70% 95%;
+    --flag: 42 96% 88%;               /* low-confidence field wash */
+    --series-base: 220 10% 52%;
+    --series-claude: 28 82% 50%;
+    --series-trained: 228 72% 50%;
+    --card-head: 223 40% 98.2%;      /* tinted card header strip */
+    --band: 226 70% 92%;              /* page-head wash */
+    --graticule: 228 60% 50%;         /* instrument grid lines in the page head */
+    --sidebar: 225 32% 11%;           /* graphite sidebar in both themes */
+    --sidebar-foreground: 222 30% 94%;
+    --sidebar-muted: 223 16% 68%;
+    --sidebar-border: 225 22% 19%;
+    --sidebar-hover: 225 26% 16%;
+    --sidebar-active: 228 52% 24%;
+    --sidebar-accent: 228 96% 76%;
+    --code-bg: 223 40% 97.5%;
+    --shadow-color: 224 40% 22%;
+  }
+  .dark {
+    --background: 224 26% 7%;
+    --foreground: 220 16% 93%;
+    --card: 224 22% 10.5%;
+    --card-foreground: 220 16% 93%;
+    --popover: 222 16% 13%;
+    --popover-foreground: 220 16% 93%;
+    --muted: 222 14% 15%;
+    --muted-foreground: 220 10% 67%;
+    --secondary: 222 13% 17%;
+    --secondary-foreground: 220 16% 90%;
+    --accent: 228 40% 19%;
+    --accent-foreground: 228 90% 84%;
+    --border: 222 12% 21%;
+    --input: 222 10% 32%;
+    --ring: 228 92% 70%;
+    --primary: 228 92% 70%;
+    --primary-foreground: 228 50% 10%;
+    --destructive: 0 80% 66%;
+    --destructive-foreground: 0 50% 8%;
+    --success: 150 52% 62%;
+    --success-soft: 152 38% 14%;
+    --warning: 38 92% 64%;
+    --warning-soft: 36 60% 14%;
+    --danger: 0 86% 72%;
+    --danger-soft: 0 46% 16%;
+    --info: 228 90% 78%;
+    --info-soft: 228 40% 17%;
+    --flag: 40 60% 18%;
+    --series-base: 220 10% 60%;
+    --series-claude: 30 90% 60%;
+    --series-trained: 228 92% 70%;
+    --card-head: 224 22% 12.5%;
+    --band: 228 50% 16%;
+    --graticule: 228 80% 70%;
+    --sidebar: 225 30% 5%;
+    --sidebar-foreground: 222 30% 94%;
+    --sidebar-muted: 223 14% 64%;
+    --sidebar-border: 225 22% 13%;
+    --sidebar-hover: 225 24% 10%;
+    --sidebar-active: 228 46% 20%;
+    --sidebar-accent: 228 96% 76%;
+    --code-bg: 224 24% 8.5%;
+    --shadow-color: 224 60% 2%;
+  }
+  :root {
+    --radius: 0.5rem;     /* 8px: inputs, buttons, chips use calc(var(--radius) - 2px) */
+    --radius-lg: 0.75rem; /* cards, dialogs */
+    --font-display: "Archivo Variable", "Archivo", "Inter", -apple-system, sans-serif; /* use with font-stretch: 112% */
+    --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-base: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.25rem;
+    --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+    --shadow-sm: 0 1px 2px hsl(var(--shadow-color) / .06);
+    --shadow-card: 0 1px 2px hsl(var(--shadow-color) / .05), 0 8px 24px -12px hsl(var(--shadow-color) / .18);
+    --shadow-md: 0 4px 12px -2px hsl(var(--shadow-color) / .12), 0 2px 4px -2px hsl(var(--shadow-color) / .08);
+    --shadow-lg: 0 16px 40px -8px hsl(var(--shadow-color) / .28), 0 4px 12px -4px hsl(var(--shadow-color) / .16);
+    --ease-out: cubic-bezier(.16, 1, .3, 1);
+    --dur: 160ms;
+  }
+
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-base antialiased;
+    line-height: 1.5;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  /* DESIGN.md: a visible 2px ring with a 2px offset on every interactive element, in both themes. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+  }
+}
+
+@layer components {
+  /* Page head: cobalt wash with a 24px instrument graticule that fades out downwards (DESIGN.md → Direction). */
+  .page-wash {
+    position: relative;
+    isolation: isolate;
+  }
+  .page-wash::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 300px;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, hsl(var(--graticule) / 0.07) 0 1px, transparent 1px 24px),
+      repeating-linear-gradient(90deg, hsl(var(--graticule) / 0.07) 0 1px, transparent 1px 24px),
+      linear-gradient(165deg, hsl(var(--band)) 0%, hsl(var(--band) / 0.4) 45%, transparent 80%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 35%, transparent 100%);
+  }
+  @media (max-width: 700px) {
+    .page-wash::before {
+      height: 220px;
+    }
+  }
+  .sidebar-scope :focus-visible {
+    outline-color: hsl(var(--sidebar-accent));
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .stretch-106 {
+    font-stretch: 106%;
+  }
+  .stretch-110 {
+    font-stretch: 110%;
+  }
+  .stretch-112 {
+    font-stretch: 112%;
+  }
+  .stretch-115 {
+    font-stretch: 115%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Toasts sit above the mobile tab bar (DESIGN.md → Toast). */
+@media (max-width: 700px) {
+  .ocr-toaster[data-y-position='bottom'] {
+    bottom: 76px !important;
+  }
+}
