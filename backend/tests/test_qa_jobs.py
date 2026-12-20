@@ -100,6 +100,42 @@ def test_event_seq_survives_restart(settings: Settings) -> None:
     second.shutdown(timeout=1)
 
 
+def test_crash_after_unpersisted_events_still_delivers_failed(settings: Settings) -> None:
+    """Events are sent past the persisted last_seq; after a crash the client still gets `failed`."""
+    first = JobManager(settings)
+    release = threading.Event()
+    emitted = threading.Event()
+
+    def body(ctx: JobContext) -> None:
+        ctx.progress(done=1, total=10)
+        for i in range(20):  # never persisted one by one
+            ctx.log(f"line {i}")
+            ctx.metric(step=i, value=1.0)
+        emitted.set()
+        release.wait(TIMEOUT)
+
+    job = first.start("eval", body)
+    try:
+        assert emitted.wait(TIMEOUT)
+        seen = job.log.last_seq  # the client's highest Last-Event-ID
+        persisted = first._conn().execute("SELECT last_seq FROM jobs WHERE id = ?", (job.id,)).fetchone()[0]
+        assert persisted < seen  # the events past this were sent but never persisted
+
+        # Crash: no terminal status is written. A new process recovers the registry.
+        second = JobManager(settings)
+        assert second.recover()["failed"] >= 1
+        rebuilt = second.get(job.id)
+        assert rebuilt.status == "failed" and rebuilt.log.last_seq > seen
+        msgs = asyncio.run(asyncio.wait_for(_collect(rebuilt.log, seen), TIMEOUT))
+        assert msgs and '"failed"' in msgs[-1]["data"]
+        assert all(int(m["id"]) > seen for m in msgs)
+        second.shutdown(timeout=1)
+    finally:
+        job.cancel_event.set()
+        release.set()
+        first.wait(job.id, TIMEOUT)
+
+
 def test_resumed_job_after_restart_emits_newer_seqs(settings: Settings) -> None:
     first = JobManager(settings)
     gate = threading.Event()

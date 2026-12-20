@@ -40,6 +40,9 @@ KEPT_EVENT_TYPES = frozenset({"metric", "status"})
 JOB_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 RESUMABLE_KINDS = frozenset({"autolabel"})
 TRAIN_KIND = "train"
+# A log rebuilt after a restart starts this far past the persisted last_seq. Log, metric and relayed events
+# are not persisted one by one, so a client may hold seqs beyond last_seq; the gap avoids reusing them.
+REBUILD_SEQ_GAP = 1_000_000
 # The training worker never calls Claude, so it does not get the provider credentials.
 WORKER_ENV_DENYLIST = frozenset({"LLM_API_KEY", "LLM_BASE_URL"})
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -179,8 +182,8 @@ class JobContext:
     def progress(self, **data: Any) -> None:
         """Record progress (persisted to jobs.progress_json) and emit a `progress` event."""
         self.job.progress = {**self.job.progress, **data}
-        self._manager._persist(self.job)
         self.job.log.append("progress", **data)
+        self._manager._persist(self.job)  # after the append, so last_seq covers this event
 
     def log(self, message: str, **data: Any) -> None:
         """Emit a `log` event (dropped first when the log is capped)."""
@@ -325,11 +328,12 @@ class JobManager:
             ref_id=row["ref_id"],
             status=row["status"],
             created_at=row["created_at"],
-            log=EventLog(self.settings.jobs.event_log_max, start_seq=last_seq or 0),
+            log=EventLog(self.settings.jobs.event_log_max, start_seq=(last_seq or 0) + REBUILD_SEQ_GAP),
             progress={k: v for k, v in progress.items() if k != "error"},
             error=progress.get("error"),
         )
         job.log.append("status", status=job.status, **({"error": job.error} if job.error else {}))
+        self._persist_seq(job)  # a second restart then starts past this status event too
         return job
 
     def pause(self, job_id: str) -> Job:
