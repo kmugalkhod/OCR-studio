@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 
 /* DESIGN.md → Button: primary, outline, ghost, danger; sm and icon sizes; hover, focus ring, disabled, loading. */
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-[7px] whitespace-nowrap rounded-md border border-transparent font-sans font-medium leading-none transition-[background-color,border-color,box-shadow,color] duration-[160ms] ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:shrink-0',
+  'inline-flex items-center justify-center gap-[7px] whitespace-nowrap rounded-md border border-transparent font-sans font-medium leading-none transition-[background-color,border-color,box-shadow,color] ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [&_svg]:shrink-0',
   {
     variants: {
       variant: {

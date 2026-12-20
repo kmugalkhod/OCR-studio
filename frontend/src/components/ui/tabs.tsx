@@ -37,7 +37,7 @@ const TabsTrigger = React.forwardRef<
     <TabsPrimitive.Trigger
       ref={ref}
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-sans font-medium text-muted-foreground transition-colors duration-[160ms] ease-out hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-sans font-medium text-muted-foreground transition-colors ease-out hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
         look === 'underline'
           ? '-mb-px border-b-2 border-transparent px-0 py-2.5 text-base data-[state=active]:border-foreground data-[state=active]:text-foreground'
           : 'h-7 rounded-sm px-[11px] text-sm data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-hair',
