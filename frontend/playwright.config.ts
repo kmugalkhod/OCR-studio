@@ -6,7 +6,7 @@ import { defineConfig, devices } from '@playwright/test'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.resolve(here, '..')
-const PORT = 8611
+const PORT = Number(process.env.E2E_PORT ?? 8611) // override when several worktrees run e2e at once
 const baseURL = `http://127.0.0.1:${PORT}`
 
 /**
@@ -21,7 +21,13 @@ function tempConfig(): string {
   const source = path.join(repoRoot, 'config.yaml')
   if (existsSync(source)) {
     const cordLocal = process.env.CORD_LOCAL_DIR ?? path.join(repoRoot, 'dataset', 'cord-v2', 'data')
-    const text = readFileSync(source, 'utf8').replace(/^(\s*cord_local:).*$/m, `$1 ${JSON.stringify(cordLocal)}`)
+    // Mock training runs ~5 s (40 steps x 120 ms) so specs can watch the live view and cancel a run.
+    const steps = process.env.E2E_MOCK_STEPS ?? '40'
+    const delay = process.env.E2E_MOCK_STEP_DELAY_MS ?? '120'
+    const text = readFileSync(source, 'utf8')
+      .replace(/^(\s*cord_local:).*$/m, `$1 ${JSON.stringify(cordLocal)}`)
+      .replace(/^(\s*step_delay_ms:).*$/m, `$1 ${delay}`)
+      .replace(/^(\s*steps:).*$/m, `$1 ${steps}`)
     writeFileSync(target, text)
   } else {
     copyFileSync(source, target) // surfaces a clear ENOENT when config.yaml is missing
