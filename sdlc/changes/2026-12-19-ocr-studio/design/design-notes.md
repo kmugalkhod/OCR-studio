@@ -4,9 +4,34 @@ Mockup: `design/mockup.html`. Open it in a browser and use the dark bar at the t
 Theme and a Frame (desktop, 390px phone, or both). Deep links take the form `#screen/state/theme`, for example
 `#evaluate/gates-fail/dark`. The standard lives in `/DESIGN.md` and the product context in `/PRODUCT.md`.
 
+## Round 1 changes (human feedback: "more attractive, improve font and hierarchy, blank white; color is good")
+
+- **Color kept:** the cobalt / graphite / series palette and the status colors are unchanged.
+- **No more blank white:**
+  - the ground is now cool tinted;
+  - a graphite sidebar is used in both themes;
+  - each page head sits on a cobalt wash with a faint 24px instrument graticule;
+  - cards have a two-layer soft shadow and tinted header strips;
+  - dataset cards open with a strip of document thumbnails;
+  - dropzones and the image viewer get tinted gradients;
+  - the primary button gets an inset highlight.
+- **Type and hierarchy:** Archivo (semi-expanded, 650–750) is the display face for page titles (36px), section
+  titles, card titles, stat values and leaderboard numbers. Inter stays for body and controls, and the page
+  description is larger (15px) with a fixed measure. The full scale is in DESIGN.md → Type.
+- **Layout:**
+  - the brand moved into the sidebar header;
+  - the top bar now states "Local · 127.0.0.1:8000 · data stays on this Mac";
+  - mobile keeps the bottom tab bar, with the brand mark in the top bar.
+- New tokens: `--card-head`, `--band`, `--graticule`, `--sidebar-*`, `--shadow-card`, `--font-display`,
+  `--text-2xl`, `--text-3xl`.
+- Detector after this round:
+  - Inter is kept (pinned by the spec).
+  - A remaining "glow" flag is the neutral navy card/button shadow and is a false positive.
+  - The radial halos were replaced with linear washes.
+
 ## Direction (two sentences)
 
-OCR Studio is a local instrument bench: shadcn/ui neutrals in a cool graphite scale, one cobalt accent that means
+OCR Studio is a local instrument bench: a graphite sidebar and cool tinted surfaces with a graticule-washed page head, Archivo display titles over Inter body, one cobalt accent that means
 "primary action / your trained model", hairline tables and lanes, tabular numerals, and status always written in
 words. A sidebar activity card and the top-bar hardware badge keep training and auto-label jobs visible on every
 screen, because those jobs run for minutes to hours.
@@ -73,8 +98,9 @@ tags. Reduced motion turns off the shimmer and the transitions.
 
 ## Assumptions (no human available in this run)
 
-1. The spec's "neutral greys + one accent, Inter-like" is binding, so the accent is cobalt and the face is Inter
-   (JetBrains Mono for data only).
+1. The spec's "neutral greys + one accent, Inter-like" is binding for body text and color, so the accent is
+   cobalt and the body face is Inter. After the round 1 feedback, Archivo was added as the display face for
+   headings and numbers (JetBrains Mono for data only).
 2. The default theme follows the OS, and the user's toggle overrides it and persists.
 3. The mobile breakpoint is ≤ 700px with a bottom tab bar. The app is desktop-first (a local Mac tool), but every
    screen works at 390px.
