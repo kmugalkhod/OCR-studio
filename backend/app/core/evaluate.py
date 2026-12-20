@@ -240,10 +240,21 @@ class EvalInterruptedError(RuntimeError):
         self.current = current
 
 
+PROVIDER_ERROR_MODULES = ("openai", "httpx", "httpcore")
+
+
 def _error_label(exc: BaseException) -> str:
-    """Exception type plus HTTP status (if any), never the provider's message text (it may echo secrets)."""
+    """How a failed prediction is recorded.
+
+    Provider/HTTP errors (a status code, a response, or raised by the HTTP client) keep only the type and
+    status: their message may echo the request or credentials. Local errors keep their message.
+    """
     status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
-    return f"{type(exc).__name__} ({status})" if status else type(exc).__name__
+    if status:
+        return f"{type(exc).__name__} ({status})"
+    if hasattr(exc, "response") or type(exc).__module__.split(".")[0] in PROVIDER_ERROR_MODULES:
+        return type(exc).__name__
+    return f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__
 
 
 def report_dir(settings: Settings, eval_id: str) -> Path:

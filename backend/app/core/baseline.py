@@ -39,6 +39,11 @@ def claude_status(settings: Settings | None = None) -> tuple[bool, str | None]:
     ]
     if missing:
         return False, f"Claude baseline is disabled: set {' and '.join(missing)} in .env"
+    if not settings.env.baseline_model:
+        return False, (
+            "Claude baseline is disabled: no model id. "
+            "Set baseline.model in config.yaml or BASELINE_MODEL in .env"
+        )
     return True, None
 
 

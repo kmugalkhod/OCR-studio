@@ -138,3 +138,34 @@ def test_dataset_hash_tracks_labels(settings: Settings) -> None:
     assert first == registry.dataset_hash("d1", conn)
     conn.execute("UPDATE rows SET fields_json = '{\"total\": \"2\"}' WHERE id = 'r1'")
     assert registry.dataset_hash("d1", conn) != first
+
+
+def test_config_without_baseline_section_starts_and_reports_claude_unavailable(
+    tmp_path: Path, static_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import re
+
+    from app.core.baseline import claude_status
+    from app.core.config import DEFAULT_CONFIG, get_settings, reset_settings
+
+    text = DEFAULT_CONFIG.read_text(encoding="utf-8")
+    stripped = re.sub(r"^baseline:\n(?:[ \t]+.*\n)+", "", text, flags=re.MULTILINE)
+    assert "baseline:" not in stripped
+    config = tmp_path / "no-baseline.yaml"
+    config.write_text(stripped, encoding="utf-8")
+    monkeypatch.setenv("OCR_STUDIO_CONFIG", str(config))
+    monkeypatch.setenv("MOCK_MODELS", "0")
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:9/v1")
+    monkeypatch.setenv("LLM_API_KEY", "sk-test")
+    reset_settings()
+    settings = get_settings()
+    assert settings.env.baseline_model is None
+    available, reason = claude_status(settings)
+    assert available is False and "baseline.model" in reason and "BASELINE_MODEL" in reason
+    with TestClient(create_app(settings, static_dir=static_dir), base_url="http://127.0.0.1:8000") as c:
+        body = c.get("/api/system").json()["baseline"]
+        assert body["available"] is False and body["model"] is None and "baseline.model" in body["reason"]
+    monkeypatch.setenv("BASELINE_MODEL", "claude-from-env")
+    reset_settings()
+    assert get_settings().env.baseline_model == "claude-from-env"
+    assert claude_status(get_settings()) == (True, None)

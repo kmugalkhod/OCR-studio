@@ -212,3 +212,19 @@ def test_failed_prediction_stores_error_type_not_provider_text(
     text = (folder / "predictions.jsonl").read_text()
     assert "sk-secret-123" not in text
     assert json.loads(text.splitlines()[0])["errors"] == ["prediction failed: ProviderError (500)"]
+
+
+def test_error_label_redacts_provider_errors_and_keeps_local_messages() -> None:
+    from app.core.evaluate import _error_label
+
+    class ProviderError(Exception):
+        status_code = 429
+
+    class ResponseError(Exception):
+        response = None
+
+    assert _error_label(ProviderError("key sk-1 rate limited")) == "ProviderError (429)"
+    assert _error_label(ResponseError("echo of sk-1")) == "ResponseError"
+    local = FileNotFoundError("image r1.png is missing")
+    assert _error_label(local) == "FileNotFoundError: image r1.png is missing"
+    assert _error_label(RuntimeError()) == "RuntimeError"

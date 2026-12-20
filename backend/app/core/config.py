@@ -118,13 +118,13 @@ class MockConfig(BaseModel):
 
 
 class BaselineConfig(BaseModel):
-    model: str  # default Claude model id; env BASELINE_MODEL overrides it
+    model: str | None = None  # default Claude model id; env BASELINE_MODEL overrides it
 
 
 class EnvSettings(BaseModel):
     llm_base_url: str | None = None
     llm_api_key: str | None = None
-    baseline_model: str
+    baseline_model: str | None = None  # None: Claude is shown as unavailable with the reason
 
 
 class Settings(BaseModel):
@@ -141,7 +141,7 @@ class Settings(BaseModel):
     eval: EvalConfig = Field(default_factory=EvalConfig)
     jobs: JobsConfig = Field(default_factory=JobsConfig)
     mock: MockConfig = Field(default_factory=MockConfig)
-    baseline: BaselineConfig
+    baseline: BaselineConfig = Field(default_factory=BaselineConfig)
     env: EnvSettings
     config_path: Path
 

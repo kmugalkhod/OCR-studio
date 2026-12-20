@@ -693,7 +693,7 @@ export interface components {
             /** Available */
             available: boolean;
             /** Model */
-            model: string;
+            model: string | null;
             /** Reason */
             reason?: string | null;
         };

@@ -26,7 +26,7 @@ class BaselineStatus(BaseModel):
 
     configured: bool
     available: bool
-    model: str
+    model: str | None
     reason: str | None = None
 
 
