@@ -180,7 +180,7 @@ class MLXTrainer:  # pragma: no cover - needs Apple Silicon, mlx and mlx-vlm; co
         import mlx.optimizers as optim  # noqa: PLC0415
         from huggingface_hub import snapshot_download  # noqa: PLC0415
         from mlx_vlm import load  # noqa: PLC0415
-        from mlx_vlm.trainer.utils import get_peft_model  # noqa: PLC0415
+        from mlx_vlm.trainer.peft.utils import get_peft_model  # noqa: PLC0415  (mlx-vlm 0.8.x)
 
         self.run_dir, self.config = run_dir, config
         self._mx, self._optim = mx, optim
@@ -196,6 +196,12 @@ class MLXTrainer:  # pragma: no cover - needs Apple Silicon, mlx and mlx-vlm; co
             rank=int(hyperparam(config, "lora_r", 8)),
             alpha=float(hyperparam(config, "lora_alpha", 16)),
             dropout=0.05,
+            verbose=False,
+        )
+        # mlx-vlm's own LoRA settings (keys, rank, scale, base quantization). The worker merges them into
+        # adapter_config.json; mlx_vlm.load(adapter_path=...) needs them to rebuild the adapter for inference.
+        (run_dir / "mlx_adapter_config.json").write_text(
+            json.dumps(self.model._vlm_adapter_config, indent=2), encoding="utf-8"
         )
         self.train_rows = read_jsonl(run_dir / "data" / "train.jsonl")
         val = run_dir / "data" / "val.jsonl"
@@ -210,10 +216,14 @@ class MLXTrainer:  # pragma: no cover - needs Apple Silicon, mlx and mlx-vlm; co
         prompt_text = apply_chat_template(self.processor, self.model.config, messages[:-1], num_images=1)
         answer = messages[-1]["content"][0]["text"]
         max_pixels = int(hyperparam(self.config, "max_pixels", 401408))
-        inputs = prepare_inputs(self.processor, record["images"], prompt_text + answer, max_pixels=max_pixels)
-        prompt_len = len(self.processor.tokenizer.encode(prompt_text))
+        inputs = prepare_inputs(
+            self.processor, images=record["images"], prompts=prompt_text + answer, max_pixels=max_pixels
+        )
+        # The answer is the tail of the sequence. Counting prompt tokens from the text would be wrong: the
+        # processor expands the one image placeholder into hundreds of image tokens.
+        answer_len = len(self.processor.tokenizer.encode(answer, add_special_tokens=False))
         ids = inputs["input_ids"]
-        mask = self._mx.arange(ids.shape[1]) >= prompt_len
+        mask = self._mx.arange(ids.shape[1]) >= ids.shape[1] - answer_len
         return inputs, mask
 
     def _loss(self, model: Any, inputs: dict[str, Any], mask: Any) -> Any:

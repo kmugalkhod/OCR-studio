@@ -10,6 +10,7 @@ setup:  ## create .venv and install backend + frontend dependencies
 	npm --prefix frontend install
 
 setup-mlx:  ## optional, Apple Silicon only: MLX + mlx-vlm for real local models and training
+	.venv/bin/pip install -U pip  # older pip cannot parse mlx-vlm's extras metadata ("Invalid version: 'music'")
 	.venv/bin/pip install -r backend/requirements-mlx.txt
 
 run:  ## build the UI if needed and serve everything on http://127.0.0.1:$(PORT)

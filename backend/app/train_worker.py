@@ -66,8 +66,9 @@ def classify_error(exc: BaseException) -> dict[str, str]:
     lowered = text.lower()
     if isinstance(exc, MemoryError) or any(marker in lowered for marker in OOM_MARKERS):
         kind = "oom"
-    elif isinstance(exc, ImportError) and str(getattr(exc, "name", "") or "").startswith("mlx"):
-        # A missing mlx module on Apple Silicon is an install problem, not a hardware one.
+    elif isinstance(exc, ModuleNotFoundError) and str(getattr(exc, "name", "") or "").startswith("mlx"):
+        # A missing mlx module on Apple Silicon is an install problem, not a hardware one. A plain ImportError
+        # ("cannot import name ...") means mlx-vlm is installed but its API differs: that stays "error".
         kind = "mlx_missing" if _apple_silicon() else "not_apple_silicon"
     elif isinstance(exc, NotAppleSiliconError):
         kind = "not_apple_silicon"
@@ -151,7 +152,11 @@ class Worker:
     def _save_adapter(self, checkpoint: Path) -> None:
         shutil.copyfile(checkpoint, self.run_dir / "adapters.safetensors")
         hp = self.config.get("hyperparams") or {}
-        adapter_config = {
+        # mlx-vlm's LoRA settings (written by MLXTrainer.prepare) come first: mlx_vlm.load(adapter_path=...)
+        # reads them to rebuild the adapter layers. Absent for mock runs.
+        mlx_config = self.run_dir / "mlx_adapter_config.json"
+        adapter_config = json.loads(mlx_config.read_text(encoding="utf-8")) if mlx_config.is_file() else {}
+        adapter_config |= {
             "base_model": self.config.get("base_model"),
             "hf_repo": self.config.get("hf_repo"),
             "lora_r": hp.get("lora_r"),
