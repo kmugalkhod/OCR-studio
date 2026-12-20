@@ -648,7 +648,6 @@
             "frontend/src/components/LossChart.tsx",
             "frontend/src/components/LogConsole.tsx",
             "frontend/src/components/RunsTable.tsx",
-            "frontend/src/lib/api-types.ts",
             "frontend/e2e/train.spec.ts"
           ],
           "acceptance": [
@@ -767,7 +766,6 @@
             "frontend/src/components/AutoLabelPanel.tsx",
             "frontend/src/components/ImageViewer.tsx",
             "frontend/src/components/FieldForm.tsx",
-            "frontend/src/lib/api-types.ts",
             "frontend/e2e/label-review.spec.ts"
           ],
           "acceptance": [
