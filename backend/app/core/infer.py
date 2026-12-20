@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from app.core import registry
+from app.core import jobs
 from app.core.config import Settings, get_settings, mock_mode
 
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -108,11 +108,7 @@ def _resolve_run(model_id: str, settings: Settings) -> ResolvedModel:
     run_id = model_id.removeprefix("run:")
     if not RUN_ID_PATTERN.match(run_id):
         raise UnknownModelError(f"Invalid run id {run_id!r}")
-    row = (
-        registry.connect(settings)
-        .execute("SELECT base_model, status FROM runs WHERE id = ?", (run_id,))
-        .fetchone()
-    )
+    row = jobs.get_run(settings, run_id)
     if row is None or row["status"] not in FINISHED_RUN_STATUSES:
         raise UnknownModelError(f"No finished run {run_id!r}")
     entry = settings.model_by_id(row["base_model"])

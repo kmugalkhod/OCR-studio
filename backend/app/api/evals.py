@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.api.jobs import manager_of
 from app.api.sse import event_stream_response
-from app.core import evaluate
+from app.core import evaluate, jobs
 from app.core.config import Settings
 from app.core.evaluate import EvalNotFoundError, EvalRefusedError
 from app.core.jobs import JobNotFoundError, latest_job_id
@@ -57,7 +57,7 @@ def _row(settings: Settings, eval_id: str) -> Any:
         evaluate.report_dir(settings, eval_id)
     except EvalNotFoundError:
         raise HTTPException(status_code=404, detail=f"Eval {eval_id} not found") from None
-    row = evaluate.get_eval(settings, eval_id)
+    row = jobs.get_eval(settings, eval_id)
     if row is None:
         raise HTTPException(status_code=404, detail=f"Eval {eval_id} not found")
     return row
@@ -107,7 +107,7 @@ def create_eval(body: EvalCreate, request: Request) -> EvalCreated | JSONRespons
 def list_evals(request: Request) -> list[EvalOut]:
     """Every eval, newest first (without the full metrics)."""
     settings = _settings(request)
-    return [_out(settings, r, with_metrics=False) for r in evaluate.list_evals(settings)]
+    return [_out(settings, r, with_metrics=False) for r in jobs.list_evals(settings)]
 
 
 @router.get("/evals/{eval_id}", response_model=EvalOut)

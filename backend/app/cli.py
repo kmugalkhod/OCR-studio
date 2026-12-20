@@ -13,12 +13,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from typing import TextIO
 
-from app.core import evaluate, hardware, infer, registry
+from app.core import evaluate, hardware, infer, jobs, registry
 from app.core.baseline import claude_status
 from app.core.config import Settings, get_settings, mock_mode
 from app.core.evaluate import EvalNotFoundError, EvalRefusedError
@@ -42,7 +40,6 @@ def find_dataset(settings: Settings, ref: str) -> str | None:
 def model_ids(settings: Settings, raw: str) -> list[str]:
     """Split `--models`. A bare id of an existing run means `run:<id>`; anything else stays as typed, so an
     unknown id is reported as "Unknown model id"."""
-    conn = registry.connect(settings)
     ids = []
     for item in (m.strip() for m in raw.split(",")):
         if not item:
@@ -51,7 +48,7 @@ def model_ids(settings: Settings, raw: str) -> list[str]:
             infer.resolve_model(item, settings)
             ids.append(item)
         except infer.UnknownModelError:
-            is_run = conn.execute("SELECT 1 FROM runs WHERE id = ?", (item,)).fetchone() is not None
+            is_run = jobs.get_run(settings, item) is not None
             ids.append(f"run:{item}" if is_run else item)
     return ids
 
@@ -122,18 +119,7 @@ def _start_smoke_run(settings: Settings, manager: JobManager, dataset_id: str) -
     }
     hyperparams["epochs"] = 1
     config = {"hyperparams": hyperparams, "tier": tier.model_dump(), "method": tier.method, "smoke": True}
-    run_id = uuid.uuid4().hex[:12]
-    registry.connect(settings).execute(
-        "INSERT INTO runs (id, dataset_id, base_model, status, config_json, created_at)"
-        " VALUES (?, ?, ?, 'queued', ?, ?)",
-        (
-            run_id,
-            dataset_id,
-            tier.base_model,
-            json.dumps(config),
-            datetime.now(UTC).isoformat(timespec="seconds"),
-        ),
-    )
+    run_id = jobs.insert_run(settings, dataset_id, tier.base_model, config)
     return manager.submit_training(run_id)
 
 

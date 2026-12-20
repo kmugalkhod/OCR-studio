@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
-from app.core import baseline, data, registry
+from app.core import baseline, data, jobs, registry
 from app.core.config import Settings
 from app.core.evaluate import micro, score_documents
 from app.core.jobs import JobContext, JobManager
@@ -343,16 +343,7 @@ def run_autolabel(ctx: JobContext) -> None:
 
 def active_job_id(settings: Settings, dataset_id: str) -> str | None:
     """Id of this dataset's queued, running or paused autolabel job, if any."""
-    row = (
-        registry.connect(settings)
-        .execute(
-            "SELECT id FROM jobs WHERE kind = ? AND ref_id = ? AND status IN ('queued', 'running', 'paused')"
-            " ORDER BY created_at DESC LIMIT 1",
-            (KIND, dataset_id),
-        )
-        .fetchone()
-    )
-    return row["id"] if row else None
+    return jobs.active_job_id(settings, KIND, dataset_id, ("queued", "running", "paused"))
 
 
 def start_job(

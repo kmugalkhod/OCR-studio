@@ -667,16 +667,66 @@ def training_running(settings: Settings) -> bool:
     return row is not None
 
 
-def create_run(manager: JobManager, dataset_id: str, base_model: str, config: dict[str, Any]) -> str:
-    """Insert a queued run and hand it to the training queue; returns the run id."""
+def insert_run(settings: Settings, dataset_id: str, base_model: str, config: dict[str, Any]) -> str:
+    """Insert a queued run row (not yet in the training queue); returns the run id."""
     run_id = uuid.uuid4().hex[:12]
-    registry.connect(manager.settings).execute(
+    registry.connect(settings).execute(
         "INSERT INTO runs (id, dataset_id, base_model, status, config_json, created_at)"
         " VALUES (?, ?, ?, ?, ?, ?)",
         (run_id, dataset_id, base_model, "queued", json.dumps(config), _now()),
     )
+    return run_id
+
+
+def create_run(manager: JobManager, dataset_id: str, base_model: str, config: dict[str, Any]) -> str:
+    """Insert a queued run and hand it to the training queue; returns the run id."""
+    run_id = insert_run(manager.settings, dataset_id, base_model, config)
     manager.submit_training(run_id)
     return run_id
+
+
+def active_job_id(settings: Settings, kind: str, ref_id: str, statuses: tuple[str, ...]) -> str | None:
+    """Id of the newest job of `kind` for `ref_id` whose status is one of `statuses`, or None."""
+    marks = ",".join("?" * len(statuses))
+    row = (
+        registry.connect(settings)
+        .execute(
+            f"SELECT id FROM jobs WHERE kind = ? AND ref_id = ? AND status IN ({marks})"
+            " ORDER BY created_at DESC LIMIT 1",
+            (kind, ref_id, *statuses),
+        )
+        .fetchone()
+    )
+    return row["id"] if row else None
+
+
+# ---- evals table (owned by the Job manager; the Eval job owns only data/reports/<eval_id>/) ----
+
+
+def create_eval_record(
+    settings: Settings, eval_id: str, dataset_id: str, model_ids: list[str], metrics_path: Path
+) -> None:
+    """Insert a queued eval."""
+    registry.connect(settings).execute(
+        "INSERT INTO evals (id, dataset_id, model_ids, status, created_at, metrics_path)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        (eval_id, dataset_id, json.dumps(model_ids), "queued", _now(), str(metrics_path)),
+    )
+
+
+def set_eval_status(settings: Settings, eval_id: str, status: str) -> None:
+    """Mirror an eval job's status into evals.status."""
+    registry.connect(settings).execute("UPDATE evals SET status = ? WHERE id = ?", (status, eval_id))
+
+
+def get_eval(settings: Settings, eval_id: str) -> Any:
+    """The evals row, or None for an unknown id."""
+    return registry.connect(settings).execute("SELECT * FROM evals WHERE id = ?", (eval_id,)).fetchone()
+
+
+def list_evals(settings: Settings) -> list[Any]:
+    """Every eval, newest first."""
+    return registry.connect(settings).execute("SELECT * FROM evals ORDER BY created_at DESC, id").fetchall()
 
 
 _manager: JobManager | None = None

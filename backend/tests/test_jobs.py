@@ -305,3 +305,21 @@ def test_pause_and_resume_refuse_non_resumable_kinds(client: TestClient, kind: s
     job.status = "paused"  # even a stray paused row of another kind cannot be resumed
     with pytest.raises(JobStateError):
         manager.resume(job.id)
+
+
+def test_only_the_job_manager_touches_runs_evals_and_jobs_tables() -> None:
+    """ARCHITECTURE.md: the Job manager owns the runs, evals and jobs tables."""
+    import re
+    from pathlib import Path
+
+    app = Path(__file__).resolve().parents[1] / "app"
+    sql = re.compile(r"\b(FROM|INTO|UPDATE)\s+(runs|evals|jobs)\b")
+    allowed = {"core/jobs.py", "core/registry.py"}
+    offenders = [
+        f"{rel}:{n}"
+        for path in sorted(app.rglob("*.py"))
+        if (rel := path.relative_to(app).as_posix()) not in allowed
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if sql.search(line)
+    ]
+    assert offenders == []

@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from app.core import infer, registry
+from app.core import data, infer, jobs, registry
 from app.core.config import PricesConfig, Settings
 from app.core.jobs import Job, JobContext, JobManager
 from app.core.normalize import flatten, schema_field_types
@@ -246,16 +246,6 @@ def _error_label(exc: BaseException) -> str:
     return f"{type(exc).__name__} ({status})" if status else type(exc).__name__
 
 
-def get_eval(settings: Settings, eval_id: str) -> sqlite3.Row | None:
-    """The evals row, or None for an unknown id."""
-    return registry.connect(settings).execute("SELECT * FROM evals WHERE id = ?", (eval_id,)).fetchone()
-
-
-def list_evals(settings: Settings) -> list[sqlite3.Row]:
-    """Every eval, newest first."""
-    return registry.connect(settings).execute("SELECT * FROM evals ORDER BY created_at DESC, id").fetchall()
-
-
 def report_dir(settings: Settings, eval_id: str) -> Path:
     """data/reports/<eval_id>/ (the id is validated first, so the path cannot escape)."""
     if not _EVAL_ID_RE.match(eval_id or ""):
@@ -301,9 +291,7 @@ def register_eval_runner(manager: JobManager) -> None:
 
     def mirror_status(job: Job, status: str) -> None:
         if job.ref_id:
-            registry.connect(manager.settings).execute(
-                "UPDATE evals SET status = ? WHERE id = ?", (status, job.ref_id)
-            )
+            jobs.set_eval_status(manager.settings, job.ref_id, status)
 
     manager.register_runner("eval", run_eval_job, on_status=mirror_status)
 
@@ -317,7 +305,7 @@ def create_eval(
 ) -> tuple[str, Job]:
     """Validate and start an eval. Raises EvalNotFoundError, ValueError (bad models) or EvalRefusedError."""
     conn = registry.connect(settings)
-    if conn.execute("SELECT 1 FROM datasets WHERE id = ?", (dataset_id,)).fetchone() is None:
+    if not data.dataset_exists(settings, dataset_id):
         raise EvalNotFoundError(dataset_id)
     models = list(dict.fromkeys(m.strip() for m in model_ids if m and m.strip()))
     if not 1 <= len(models) <= settings.eval.max_models:
@@ -332,14 +320,15 @@ def create_eval(
     out = report_dir(settings, eval_id)
     out.mkdir(parents=True, exist_ok=True)
     (out / "params.json").write_text(json.dumps({"limit": limit, "split": "test"}), encoding="utf-8")
-    conn.execute(
-        "INSERT INTO evals (id, dataset_id, model_ids, status, created_at, metrics_path)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        (eval_id, dataset_id, json.dumps(models), "queued", _now_iso(), str(out / "metrics.json")),
-    )
+    jobs.create_eval_record(settings, eval_id, dataset_id, models, out / "metrics.json")
     register_eval_runner(manager)
     job = manager.start("eval", ref_id=eval_id)
     return eval_id, job
+
+
+def _created_at(settings: Settings, eval_id: str) -> str | None:
+    row = jobs.get_eval(settings, eval_id)
+    return row["created_at"] if row else None
 
 
 def _now_iso() -> str:
@@ -404,7 +393,7 @@ def run_eval_job(ctx: JobContext) -> None:
     settings = ctx.settings
     eval_id = str(ctx.job.ref_id)
     conn = registry.connect(settings)
-    row = conn.execute("SELECT * FROM evals WHERE id = ?", (eval_id,)).fetchone()
+    row = jobs.get_eval(settings, eval_id)
     if row is None:
         raise EvalNotFoundError(eval_id)
     dataset_id = row["dataset_id"]
@@ -589,7 +578,7 @@ def build_metrics(
         "prompt_version": PROMPT_VERSION,
         "split": "test",
         "limit": limit,
-        "created_at": conn.execute("SELECT created_at FROM evals WHERE id = ?", (eval_id,)).fetchone()[0],
+        "created_at": _created_at(settings, eval_id),
         "finished_at": _now_iso(),
         "schema_fields": schema_fields,
         "field_types": dict(field_types),

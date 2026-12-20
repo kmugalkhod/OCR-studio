@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from app.core import registry
+from app.core import jobs, registry
 from app.core.config import Settings
 from app.core.prompting import PROMPT_VERSION, build_training_example, template_hash
 
@@ -65,7 +65,7 @@ def write_training_files(
 def prepare_run_dir(settings: Settings, run_id: str, run_dir: Path) -> dict[str, Any]:
     """Write the run's training data and config.json from its registry row; returns the config."""
     conn = registry.connect(settings)
-    run = conn.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+    run = jobs.get_run(settings, run_id)
     if run is None:
         raise KeyError(f"Run {run_id} not found")
     dataset = conn.execute("SELECT schema_json FROM datasets WHERE id = ?", (run["dataset_id"],)).fetchone()
