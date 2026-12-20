@@ -395,7 +395,7 @@ export interface paths {
         put?: never;
         /**
          * Pause Job
-         * @description Pause a running job after its current item (409 if it is not running).
+         * @description Pause a running job after its current item (409 if it is not running or its kind cannot pause).
          */
         post: operations["pause_job_api_jobs__job_id__pause_post"];
         delete?: never;
@@ -415,7 +415,7 @@ export interface paths {
         put?: never;
         /**
          * Resume Job
-         * @description Resume a paused job (409 if it is not paused).
+         * @description Resume a paused job (409 if it is not paused or its kind cannot resume).
          */
         post: operations["resume_job_api_jobs__job_id__resume_post"];
         delete?: never;
@@ -507,7 +507,8 @@ export interface paths {
          *
          *     - `{"verified": true}` accepts the current fields (the row must be valid).
          *     - `{"fields": {...}}` re-validates and saves them with `verified: true, source: "human"`; fields that fail
-         *       the schema are refused with 422 and the reasons, and nothing is saved.
+         *       the schema are refused with 422 and the reasons, and nothing is saved. A row whose image is missing
+         *       is refused with 409.
          *     - `{"verified": false}` marks the row for review again.
          */
         patch: operations["patch_row_api_datasets__dataset_id__rows__row_id__patch"];
